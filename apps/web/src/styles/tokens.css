@@ -1,0 +1,175 @@
+/*
+ * Knock Twice design tokens. Candlelit near-black, aged brass, verdigris and
+ * ectoplasm glow on parchment. Every text pairing below is checked against
+ * WCAG 2.2 AA (4.5:1 body, 3:1 large text and UI). Ratios noted inline are
+ * against --ink-1, the darkest surface text sits on.
+ */
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-latin-144-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces-latin-144-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/archivo-latin-variable.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-latin-variable.woff2') format('woff2');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Surfaces */
+  --ink-0: #0b0908;
+  --ink-1: #120e0b;
+  --ink-2: #1b1511;
+  --ink-3: #261d17;
+  --ink-4: #3a2c21;
+  --line: rgb(212 173 98 / 0.22);
+  --line-strong: rgb(212 173 98 / 0.45);
+
+  /* Text */
+  --parchment: #f1e6cc; /* 15.9:1 */
+  --parchment-dim: #cdbf9f; /* 10.6:1 */
+  --parchment-faint: #a9997a; /* 6.6:1 */
+  --on-brass: #1a1208; /* on --brass 9.4:1 */
+
+  /* Accents */
+  --brass: #d6ae64; /* 9.3:1 */
+  --brass-bright: #f3d690;
+  --brass-deep: #8d6a2f;
+  --verdigris: #74c2a8; /* 9.1:1 */
+  --ecto: #a8ffe0; /* 16.2:1 */
+  --ecto-glow: rgb(168 255 224 / 0.42);
+  --ember: #ffb35c; /* 10.8:1 */
+  --danger: #ff8c7a; /* 7.9:1 */
+  --ok: #8fe3a8;
+  --focus: #ffd98a;
+
+  /* Type */
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-scale: 1;
+  --fs-xs: calc(0.8125rem * var(--text-scale));
+  --fs-sm: calc(0.9rem * var(--text-scale));
+  --fs-md: calc(1.0625rem * var(--text-scale));
+  --fs-lg: calc(1.25rem * var(--text-scale));
+  --fs-xl: calc(clamp(1.45rem, 1.1rem + 1.2vw, 1.9rem) * var(--text-scale));
+  --fs-2xl: calc(clamp(1.9rem, 1.3rem + 2.4vw, 3rem) * var(--text-scale));
+  --fs-3xl: calc(clamp(2.4rem, 1.4rem + 3.6vw, 4.2rem) * var(--text-scale));
+  --fs-display: calc(clamp(2.9rem, 1.2rem + 6.2vw, 6.6rem) * var(--text-scale));
+  --lh-tight: 1.04;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+
+  /* Space (4 px grid) */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 7rem;
+  --page-max: 76rem;
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+
+  /* Shape */
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 20px;
+  --r-xl: 32px;
+  --r-pill: 999px;
+
+  /* Depth */
+  --shadow-1: 0 1px 0 rgb(255 240 210 / 0.05) inset, 0 10px 30px -18px rgb(0 0 0 / 0.9);
+  --shadow-2: 0 1px 0 rgb(255 240 210 / 0.07) inset, 0 30px 60px -30px rgb(0 0 0 / 0.95);
+  --glow-brass: 0 0 0 1px rgb(214 174 100 / 0.35), 0 0 24px -4px rgb(214 174 100 / 0.45);
+  --glow-ecto: 0 0 32px -6px var(--ecto-glow);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glide: cubic-bezier(0.45, 0.05, 0.2, 1);
+  --dur-1: 150ms;
+  --dur-2: 240ms;
+  --dur-3: 400ms;
+  --dur-glide: 380ms;
+
+  --tap-target: 44px;
+  color-scheme: dark;
+}
+
+:root[data-text='large'] {
+  --text-scale: 1.18;
+}
+
+/* High contrast: pure black, white text, saturated yellow and cyan. */
+:root[data-theme='contrast'] {
+  --ink-0: #000000;
+  --ink-1: #000000;
+  --ink-2: #0a0a0a;
+  --ink-3: #141414;
+  --ink-4: #2a2a2a;
+  --line: #ffffff;
+  --line-strong: #ffffff;
+  --parchment: #ffffff;
+  --parchment-dim: #f2f2f2;
+  --parchment-faint: #e0e0e0;
+  --brass: #ffe14d;
+  --brass-bright: #fff3a6;
+  --brass-deep: #ffe14d;
+  --on-brass: #000000;
+  --verdigris: #6ff5ff;
+  --ecto: #6ff5ff;
+  --ecto-glow: rgb(111 245 255 / 0.6);
+  --ember: #ffe14d;
+  --danger: #ff9e9e;
+  --focus: #ffffff;
+  --shadow-1: none;
+  --shadow-2: none;
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme='seance'] {
+    --parchment-dim: #f1e6cc;
+    --parchment-faint: #e2d5b8;
+    --line: rgb(241 230 204 / 0.6);
+    --line-strong: #f1e6cc;
+  }
+}
+
+/* Reduced motion: no decorative movement, only instant state changes. */
+:root[data-motion='reduce'] {
+  --dur-1: 0ms;
+  --dur-2: 0ms;
+  --dur-3: 0ms;
+  --dur-glide: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-glide: 0ms;
+  }
+}

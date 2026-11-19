@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import { RoomClient, backoffDelay, describeError, relayUrl, type KeyValueStore, type SocketLike } from '../src/net/RoomClient';
+import { FakeClock } from './fake-clock';
+
+class FakeSocket implements SocketLike {
+  readyState = 0;
+  sent: Array<Record<string, unknown>> = [];
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: ((ev: { code: number; reason?: string }) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  closed = false;
+
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+  }
+  close(): void {
+    this.closed = true;
+    this.readyState = 3;
+  }
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+  receive(frame: unknown): void {
+    this.onmessage?.({ data: typeof frame === 'string' ? frame : JSON.stringify(frame) });
+  }
+  drop(code = 1006): void {
+    this.readyState = 3;
+    this.onclose?.({ code });
+  }
+}
+
+class MemoryStore implements KeyValueStore {
+  map = new Map<string, string>();
+  getItem(k: string): string | null {
+    return this.map.get(k) ?? null;
+  }
+  setItem(k: string, v: string): void {
+    this.map.set(k, v);
+  }
+  removeItem(k: string): void {
+    this.map.delete(k);
+  }
+}
+
+const TOKEN = 'tok_abcdefghijklmnop1234';
+
+function setup(code?: string, role: 'speaker' | 'tapper' = 'speaker') {
+  const clock = new FakeClock();
+  const sockets: FakeSocket[] = [];
+  const storage = new MemoryStore();
+  const delivered: string[] = [];
+  const client = new RoomClient({
+    url: 'ws://test/ws',
+    role,
+    ...(code !== undefined ? { code } : {}),
+    socketFactory: () => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s;
+    },
+    clock,
+    storage,
+    random: () => 0.5,
+    settings: { wpm: 12 },
+    onMessage: (m) => delivered.push(m.text),
+  });
+  client.connect();
+  return { clock, sockets, storage, client, delivered, last: () => sockets[sockets.length - 1] as FakeSocket };
+}
+
+describe('RoomClient', () => {
+  it('creates a room, stores the resume token and syncs settings', () => {
+    const { client, last, storage } = setup();
+    last().open();
+    expect(last().sent[0]).toEqual({ v: 1, type: 'room.create', role: 'speaker' });
+    last().receive({ v: 1, type: 'room.created', code: 'ABC234', role: 'speaker', expiresAt: 1, resumeToken: TOKEN });
+    expect(client.getSnapshot().status).toBe('joined');
+    expect(client.getSnapshot().code).toBe('ABC234');
+    expect(storage.getItem('knock-twice.resume.ABC234.speaker')).toBe(TOKEN);
+    expect(last().sent[1]).toEqual({ v: 1, type: 'settings.sync', settings: { wpm: 12 } });
+  });
+
+  it('drops frames that fail protocol validation', () => {
+    const { client, last } = setup('ABC234', 'tapper');
+    last().open();
+    last().receive('not json');
+    last().receive({ v: 2, type: 'pong', t: 1, serverTime: 1 });
+    last().receive({ v: 1, type: 'msg.deliver', id: 'x', text: 'HI', morse: '<script>', from: 'speaker', source: 'typed', at: 1 });
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'tapper', peers: ['speaker'], expiresAt: 1, extra: true });
+    expect(client.getSnapshot().invalidFrames).toBe(4);
+    expect(client.getSnapshot().status).toBe('connecting');
+    expect(client.getSnapshot().messages).toHaveLength(0);
+  });
+
+  it('delivers messages once even when replayed after a resume', () => {
+    const { client, last, delivered } = setup('ABC234', 'tapper');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'tapper', peers: ['speaker', 'tapper'], expiresAt: 1 });
+    expect(client.getSnapshot().peerPresent).toBe(true);
+    const frame = { v: 1, type: 'msg.deliver', id: 'm1', text: 'ARE U OK', morse: '.- .-. .', from: 'speaker', source: 'speech', at: 5 };
+    last().receive(frame);
+    last().receive(frame);
+    expect(delivered).toEqual(['ARE U OK']);
+    expect(client.getSnapshot().messages).toHaveLength(1);
+  });
+
+  it('reconnects with backoff and rejoins with the resume token, then flushes the outbox', () => {
+    const { client, clock, sockets, last } = setup('ABC234');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1, resumeToken: TOKEN });
+    last().drop();
+    expect(client.getSnapshot().status).toBe('reconnecting');
+    const sent = client.sendText('Dinner is ready', 'typed');
+    expect(sockets).toHaveLength(1);
+    clock.advance(backoffDelay(1, () => 0.5));
+    expect(sockets).toHaveLength(2);
+    last().open();
+    expect(last().sent[0]).toEqual({ v: 1, type: 'room.join', code: 'ABC234', role: 'speaker', resumeToken: TOKEN });
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1, resumed: true });
+    expect(last().sent.some((m) => m.type === 'msg.text' && m.id === sent.id)).toBe(true);
+    last().receive({ v: 1, type: 'msg.ack', id: sent.id, at: 9 });
+    expect(client.getSnapshot().messages[0]?.acked).toBe(true);
+  });
+
+  it('backoff grows exponentially and is capped', () => {
+    const r = () => 1;
+    expect(backoffDelay(1, r)).toBe(400);
+    expect(backoffDelay(2, r)).toBe(800);
+    expect(backoffDelay(3, r)).toBe(1600);
+    expect(backoffDelay(20, r)).toBe(15_000);
+    expect(backoffDelay(1, () => 0)).toBe(240);
+  });
+
+  it('stops for good on ROOM_NOT_FOUND with a human message', () => {
+    const { client, clock, sockets, last } = setup('ZZZ999');
+    last().open();
+    last().receive({ v: 1, type: 'error', code: 'ROOM_NOT_FOUND', message: 'room not found' });
+    expect(client.getSnapshot().status).toBe('failed');
+    expect(client.getSnapshot().error?.message).toBe(describeError('ROOM_NOT_FOUND', ''));
+    clock.advance(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('typing indicator and peer presence', () => {
+    const { client, last } = setup('ABC234');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1 });
+    last().receive({ v: 1, type: 'peer.joined', role: 'tapper' });
+    last().receive({ v: 1, type: 'peer.tapping', from: 'tapper', active: true });
+    expect(client.getSnapshot().peerTapping).toBe(true);
+    last().receive({ v: 1, type: 'peer.left', role: 'tapper' });
+    expect(client.getSnapshot()).toMatchObject({ peerPresent: false, peerTapping: false });
+    client.setTapping(true);
+    client.setTapping(true);
+    expect(last().sent.filter((m) => m.type === 'msg.tapping')).toHaveLength(1);
+  });
+
+  it('builds the relay URL from the page origin', () => {
+    expect(relayUrl({ protocol: 'https:', host: 'kt.example' })).toBe('wss://kt.example/ws');
+    expect(relayUrl({ protocol: 'http:', host: 'localhost:8787' })).toBe('ws://localhost:8787/ws');
+  });
+});

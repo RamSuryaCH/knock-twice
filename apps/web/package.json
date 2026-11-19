@@ -1,0 +1,31 @@
+{
+  "name": "@knock-twice/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Knock Twice web app: a seance-telegraph PWA that turns a phone into a Morse key and a haptic voice for deafblind conversation.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "e2e": "node e2e/smoke.mjs",
+    "assets": "node scripts/render-assets.mjs"
+  },
+  "dependencies": {
+    "@knock-twice/morse-core": "workspace:*",
+    "@knock-twice/protocol": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.65.1",
+    "vite": "7.3.8"
+  }
+}
