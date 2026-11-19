@@ -1,0 +1,89 @@
+/*
+ * The 3D seance table (visuals/three/SeanceTable3D.tsx). Decorative and
+ * inert: never takes input. The edges melt into the page, a CSS vignette and
+ * a static grain stand in for post-processing.
+ */
+
+.seance3d {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+  /* Every edge fades fully to transparent, so the night sky shows around the table. */
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 66%, transparent 100%);
+}
+
+@media (max-width: 560px) {
+  .seance3d {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+.seance3d > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Vignette. */
+.seance3d::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 80% 75% at 50% 46%, transparent 55%, rgb(5 3 10 / 0.55) 100%);
+}
+
+/* Film grain: one inline SVG noise tile, nudged in steps (still under reduced motion). */
+.seance3d::after {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  z-index: 2;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: seance3d-grain 0.9s steps(6) infinite;
+}
+
+.seance3d.is-still::after {
+  animation: none;
+}
+
+@keyframes seance3d-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-3%, 2%);
+  }
+  40% {
+    transform: translate(2%, -4%);
+  }
+  60% {
+    transform: translate(-4%, -1%);
+  }
+  80% {
+    transform: translate(3%, 3%);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seance3d::after {
+    animation: none;
+  }
+}
+
+[data-theme='contrast'] .seance3d::after {
+  display: none;
+}

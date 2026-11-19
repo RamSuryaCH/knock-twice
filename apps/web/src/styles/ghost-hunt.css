@@ -1,0 +1,952 @@
+/*
+ * Ghost Hunt: a haunted hallway Morse game.
+ *
+ * Rules kept here:
+ *  - Only transform, opacity and (for the brief banish) filter animate.
+ *    The ghost's perspective pose is an inline transform set from game state.
+ *  - Nothing flashes. Flickers are gentle opacity drifts, slower than one
+ *    cycle per second, and a wrong knock dips the ghost once.
+ *  - The stage clips its art (overflow hidden), so no ghost, mote or fog
+ *    ever covers the tap pad.
+ *  - Every animation stops under reduced motion (in-app or system), and the
+ *    contrast theme draws a plain white-on-black hall.
+ */
+
+.gh-arena {
+  display: grid;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .gh-arena {
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  }
+
+  .gh-side {
+    position: sticky;
+    top: var(--s-4);
+  }
+}
+
+.gh-main,
+.gh-side {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+/* ============================================================ HUD */
+
+.gh-hud,
+.gh-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgb(var(--ink-1-rgb) / 0.88);
+}
+
+.gh-stat,
+.gh-result {
+  display: grid;
+  gap: 2px;
+  min-width: 4.5rem;
+}
+
+.gh-hud dt,
+.gh-results dt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--parchment-faint);
+}
+
+.gh-hud dd,
+.gh-results dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+  color: var(--parchment);
+}
+
+.gh-stat-of {
+  font-size: var(--fs-xs);
+  color: var(--parchment-dim);
+}
+
+.gh-badge {
+  display: inline-block;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-pill);
+  background: var(--brass);
+  color: var(--on-brass);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+/* HUD candles */
+.gh-candles {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gh-candle-row {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.gh-candle {
+  width: 16px;
+  height: 27px;
+  overflow: visible;
+}
+
+.gh-candle-wax {
+  fill: #f1e3c4;
+}
+
+.gh-candle.is-out .gh-candle-wax {
+  fill: #8d7c66;
+}
+
+.gh-candle-wick {
+  stroke: #1a120b;
+  stroke-width: 1.6;
+  fill: none;
+}
+
+.gh-candle-flame {
+  fill: #ffc078;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: gh-candle-breathe 2.6s ease-in-out infinite;
+}
+
+.gh-candle:nth-child(2) .gh-candle-flame {
+  animation-delay: -0.9s;
+}
+
+.gh-candle:nth-child(3) .gh-candle-flame {
+  animation-delay: -1.7s;
+}
+
+.gh-candle-smoke {
+  fill: none;
+  stroke: var(--parchment-faint);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+@keyframes gh-candle-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.92, 1.08);
+    opacity: 0.88;
+  }
+}
+
+/* ============================================================ stage */
+
+.gh-stage {
+  --gh-vp-y: 42.2%; /* 380 / 900, the vanishing point in the hallway art */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  contain: paint;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-lg);
+  border: 1px solid rgb(var(--hex-rgb) / 0.22);
+  background: var(--ink-0);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    0 30px 70px -36px rgb(0 0 0 / 0.95),
+    0 0 60px -30px rgb(var(--ecto-rgb) / 0.4);
+}
+
+.gh-hall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gh-ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Walls, ceiling, floor */
+.gh-panels {
+  fill: none;
+  stroke: rgb(196 161 255 / 0.16);
+  stroke-width: 3;
+}
+
+.gh-rail {
+  fill: none;
+  stroke: #4a3566;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.gh-skirt {
+  fill: #140c1f;
+}
+
+.gh-beam {
+  fill: #0b0712;
+  opacity: 0.9;
+}
+
+.gh-boards {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.6);
+  stroke-width: 3;
+}
+
+.gh-board-seams {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.5);
+  stroke-width: 2;
+}
+
+.gh-rug {
+  fill: #3a1026;
+}
+
+.gh-rug-inner {
+  fill: none;
+  stroke: rgb(255 143 58 / 0.32);
+  stroke-width: 3;
+}
+
+.gh-spill {
+  opacity: 0.9;
+}
+
+/* The far door, left ajar, with spectral light in the crack. */
+.gh-door {
+  fill: #120b1a;
+  stroke: #2c2040;
+  stroke-width: 4;
+}
+
+.gh-door-panel {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.06);
+  stroke-width: 3;
+}
+
+.gh-knob {
+  fill: var(--brass-deep);
+}
+
+.gh-door-crack {
+  animation: gh-breathe 5.5s ease-in-out infinite;
+}
+
+/* Portraits */
+.gh-frame {
+  fill: #6b4a1e;
+  stroke: #2b1a08;
+  stroke-width: 2;
+}
+
+.gh-frame-inner {
+  fill: #3d2810;
+}
+
+.gh-canvas {
+  fill: #1a1224;
+}
+
+.gh-sitter {
+  fill: #0b0710;
+}
+
+.gh-eye {
+  fill: var(--ecto);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: gh-blink 6.5s ease-in-out infinite;
+}
+
+.gh-eyes {
+  animation: gh-glance 9s ease-in-out infinite;
+}
+
+@keyframes gh-glance {
+  0%,
+  20% {
+    transform: translateX(0);
+  }
+  30%,
+  48% {
+    transform: translateX(3px);
+  }
+  58%,
+  78% {
+    transform: translateX(-3px);
+  }
+  88%,
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes gh-blink {
+  0%,
+  46%,
+  52%,
+  100% {
+    transform: scaleY(1);
+  }
+  49% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Sconces: a slow, uneven breath of light, never a flash. */
+.gh-sconce-arm {
+  fill: #8a6a2a;
+}
+
+.gh-sconce-candle {
+  fill: #e9dcc0;
+}
+
+.gh-sconce-flame {
+  fill: #ffc078;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: gh-candle-breathe 2.2s ease-in-out infinite;
+}
+
+.gh-sconce-glow {
+  animation: gh-sconce 3.4s ease-in-out infinite;
+}
+
+@keyframes gh-sconce {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.82;
+  }
+  45% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.78;
+  }
+}
+
+@keyframes gh-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.gh-web {
+  fill: none;
+  stroke: rgb(244 236 220 / 0.1);
+  stroke-width: 1.5;
+}
+
+/* Fog and vignette */
+.gh-fog {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  pointer-events: none;
+}
+
+.gh-fog-far {
+  z-index: 1;
+  bottom: 28%;
+  height: 30%;
+  background: radial-gradient(ellipse 45% 50% at 50% 60%, rgb(var(--ecto-rgb) / 0.12), transparent 70%);
+  animation: gh-drift 19s ease-in-out infinite alternate;
+}
+
+.gh-fog-near {
+  z-index: 3;
+  bottom: -6%;
+  height: 30%;
+  background: radial-gradient(ellipse 60% 55% at 40% 70%, rgb(var(--ecto-rgb) / 0.1), transparent 72%);
+  animation: gh-drift 23s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes gh-drift {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+
+.gh-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgb(var(--ink-0-rgb) / 0.78) 100%);
+}
+
+.gh-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent 50%, rgb(var(--danger-rgb) / 0.22) 100%);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.gh-stage.is-chilled .gh-vignette::after {
+  opacity: 1;
+}
+
+.gh-stage-caption {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 7%;
+  margin: 0;
+  transform: translateX(-50%);
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--r-pill);
+  background: rgb(var(--ink-0-rgb) / 0.78);
+  color: var(--parchment);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.gh-stage-caption-low {
+  bottom: 4%;
+  font-size: var(--fs-sm);
+}
+
+/* ============================================================ ghosts */
+
+.gh-ghost {
+  position: absolute;
+  left: 50%;
+  top: var(--gh-vp-y);
+  width: 36%;
+  aspect-ratio: 200 / 250;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  color: var(--ecto);
+}
+
+.gh-ghost.is-near {
+  color: var(--brass);
+}
+
+.gh-ghost-fx,
+.gh-ghost-shake,
+.gh-ghost-bob {
+  width: 100%;
+  height: 100%;
+}
+
+.gh-ghost-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gh-ghost-halo {
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.gh-ghost-shade {
+  fill: rgb(70 110 100 / 0.2);
+}
+
+.gh-ghost-face {
+  fill: #140c20;
+}
+
+.gh-ghost-glint {
+  fill: rgb(var(--ecto-rgb) / 0.55);
+}
+
+.gh-ghost-letter {
+  font-family: var(--font-display);
+  font-size: 40px;
+  fill: #1d1030;
+}
+
+.gh-ghost-code {
+  fill: #2a1640;
+}
+
+/* Rise from the floorboards. */
+.gh-ghost.is-active .gh-ghost-fx {
+  animation: gh-rise 600ms var(--ease-out) both;
+}
+
+@keyframes gh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gh-ghost-bob {
+  animation: gh-bob 3.2s ease-in-out infinite;
+}
+
+@keyframes gh-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4%);
+  }
+}
+
+.gh-ghost-hem {
+  animation: gh-hem 1.5s linear infinite;
+}
+
+@keyframes gh-hem {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-40px);
+  }
+}
+
+/* Wrong knock: one short shake with a single dip in opacity. */
+.gh-ghost-shake.is-wrong {
+  animation: gh-shake 260ms ease-in-out;
+}
+
+@keyframes gh-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  20% {
+    transform: translateX(-6%);
+  }
+  45% {
+    transform: translateX(5%);
+    opacity: 0.55;
+  }
+  70% {
+    transform: translateX(-3%);
+  }
+  85% {
+    transform: translateX(1.5%);
+  }
+}
+
+/* Banished: dissolve into ectoplasm. */
+.gh-ghost.is-banished .gh-ghost-fx {
+  animation: gh-dissolve 360ms var(--ease-out) forwards;
+}
+
+@keyframes gh-dissolve {
+  from {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+    filter: blur(6px);
+  }
+}
+
+.gh-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gh-mote {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: var(--size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--ecto-rgb) / 0.95) 0%, rgb(var(--ecto-rgb) / 0.4) 45%, transparent 72%);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  animation: gh-mote 380ms var(--ease-out) forwards;
+}
+
+@keyframes gh-mote {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.25);
+  }
+}
+
+/* Reached: the ghost rushes past you and is gone. */
+.gh-ghost.is-reached .gh-ghost-fx {
+  animation: gh-lunge 320ms ease-in forwards;
+}
+
+@keyframes gh-lunge {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+/* ============================================================ side column */
+
+.gh-target {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  border: 1px solid rgb(var(--ecto-rgb) / 0.3);
+  background: linear-gradient(180deg, rgb(var(--ink-3-rgb) / 0.85), rgb(var(--ink-1-rgb) / 0.92));
+  text-align: center;
+  min-height: 9.5rem;
+  align-content: center;
+}
+
+.gh-target .eyebrow {
+  margin: 0;
+}
+
+.gh-target-letter {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(3.4rem * var(--text-scale));
+  line-height: 1;
+  color: var(--parchment);
+}
+
+.gh-target-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 14px;
+}
+
+.gh-mark-dot,
+.gh-mark-dash {
+  display: inline-block;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--brass);
+}
+
+.gh-mark-dot {
+  width: 12px;
+}
+
+.gh-mark-dash {
+  width: 36px;
+}
+
+.gh-target-wait {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--parchment-dim);
+}
+
+.gh-side-actions .btn {
+  flex: 1 1 auto;
+}
+
+/* ============================================================ panels */
+
+.gh-panel {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgb(var(--ink-3-rgb) / 0.82), rgb(var(--ink-1-rgb) / 0.92));
+  box-shadow: var(--shadow-2);
+}
+
+.gh-panel > * {
+  margin: 0;
+}
+
+.gh-panel .h2 {
+  margin: 0;
+}
+
+.gh-rules {
+  display: grid;
+  gap: var(--s-2);
+  padding-left: 1.25rem;
+  color: var(--parchment-dim);
+}
+
+.gh-rules li::marker {
+  color: var(--hex);
+}
+
+.gh-calm-callout {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  border: 1px solid rgb(var(--ecto-rgb) / 0.4);
+  background: rgb(var(--ecto-rgb) / 0.06);
+}
+
+.gh-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.gh-mode-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--s-3);
+}
+
+.gh-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-height: var(--tap-target);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: rgb(var(--ink-0-rgb) / 0.4);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+
+.gh-mode input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+.gh-mode:has(input:checked) {
+  border-color: var(--brass);
+  background: rgb(var(--brass-rgb) / 0.1);
+}
+
+.gh-mode:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.gh-mode strong {
+  display: block;
+  color: var(--parchment);
+}
+
+.gh-mode-hint {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--parchment-dim);
+}
+
+.gh-chart-title {
+  margin-top: var(--s-2);
+  font-size: var(--fs-lg);
+}
+
+.gh-end h2:focus {
+  outline: none;
+}
+
+/* ============================================================ high contrast */
+
+:root[data-theme='contrast'] .gh-stage {
+  background: #000;
+  border: 2px solid #fff;
+  box-shadow: none;
+}
+
+:root[data-theme='contrast'] .gh-hall polygon {
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+:root[data-theme='contrast'] .gh-panels,
+:root[data-theme='contrast'] .gh-rail,
+:root[data-theme='contrast'] .gh-boards {
+  stroke: rgb(255 255 255 / 0.55);
+}
+
+:root[data-theme='contrast'] .gh-layer-props,
+:root[data-theme='contrast'] .gh-board-seams,
+:root[data-theme='contrast'] .gh-rug,
+:root[data-theme='contrast'] .gh-rug-inner,
+:root[data-theme='contrast'] .gh-spill,
+:root[data-theme='contrast'] .gh-door-crack,
+:root[data-theme='contrast'] .gh-door-panel,
+:root[data-theme='contrast'] .gh-knob,
+:root[data-theme='contrast'] .gh-fog,
+:root[data-theme='contrast'] .gh-vignette,
+:root[data-theme='contrast'] .gh-ghost-halo,
+:root[data-theme='contrast'] .gh-ghost-shade,
+:root[data-theme='contrast'] .gh-ghost-glint,
+:root[data-theme='contrast'] .gh-burst,
+:root[data-theme='contrast'] .gh-ghost.is-banished,
+:root[data-theme='contrast'] .gh-ghost.is-reached {
+  display: none;
+}
+
+:root[data-theme='contrast'] .gh-door {
+  fill: #000;
+  stroke: #fff;
+}
+
+:root[data-theme='contrast'] .gh-ghost-sheet,
+:root[data-theme='contrast'] .gh-ghost-body {
+  fill: #fff;
+}
+
+:root[data-theme='contrast'] .gh-ghost-face,
+:root[data-theme='contrast'] .gh-ghost-letter,
+:root[data-theme='contrast'] .gh-ghost-code {
+  fill: #000;
+}
+
+:root[data-theme='contrast'] .gh-ghost {
+  opacity: 1 !important;
+}
+
+:root[data-theme='contrast'] .gh-stage-caption {
+  background: #000;
+  border: 1px solid #fff;
+}
+
+:root[data-theme='contrast'] .gh-hud,
+:root[data-theme='contrast'] .gh-results,
+:root[data-theme='contrast'] .gh-target,
+:root[data-theme='contrast'] .gh-panel,
+:root[data-theme='contrast'] .gh-calm-callout,
+:root[data-theme='contrast'] .gh-mode {
+  background: #000;
+  border-color: #fff;
+  box-shadow: none;
+}
+
+:root[data-theme='contrast'] .gh-candle-wax {
+  fill: #fff;
+}
+
+:root[data-theme='contrast'] .gh-candle.is-out .gh-candle-wax {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+:root[data-theme='contrast'] .gh-candle-flame {
+  fill: #ffe14d;
+}
+
+:root[data-theme='contrast'] .gh-candle-smoke {
+  stroke: #fff;
+  stroke-dasharray: 2 2;
+}
+
+/* ============================================================ reduced motion */
+
+/*
+ * The ghost still comes closer, but in discrete steps set by the screen
+ * (no glide), and nothing bobs, ripples, flickers, shakes or bursts.
+ */
+:root[data-motion='reduce'] .gh-stage *,
+:root[data-motion='reduce'] .gh-stage *::before,
+:root[data-motion='reduce'] .gh-stage *::after,
+:root[data-motion='reduce'] .gh-candles *,
+:root[data-motion='reduce'] .gh-mode {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion='reduce'] .gh-ghost {
+  will-change: auto;
+}
+
+:root[data-motion='reduce'] .gh-ghost:not(.is-active) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .gh-stage *,
+  :root:not([data-motion='full']) .gh-stage *::before,
+  :root:not([data-motion='full']) .gh-stage *::after,
+  :root:not([data-motion='full']) .gh-candles *,
+  :root:not([data-motion='full']) .gh-mode {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  :root:not([data-motion='full']) .gh-ghost {
+    will-change: auto;
+  }
+
+  :root:not([data-motion='full']) .gh-ghost:not(.is-active) {
+    display: none;
+  }
+}
+
+/* Clear the sticky header when the arena is scrolled into view. */
+.gh-arena {
+  scroll-margin-top: 88px;
+}

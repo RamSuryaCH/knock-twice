@@ -3210,7 +3210,7 @@ select.input {
 .tarot-grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-5);
   perspective: 1200px;
 }
@@ -3604,5 +3604,43 @@ select.input {
 
 /* Low vision: the headline is never blurred, faded or flickering. */
 :root[data-theme='contrast'] .spirit-letter {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------- 3D seance table */
+
+.table3d {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.table3d .tape {
+  margin-inline: 6%;
+}
+
+/* Placeholder while the three.js chunk loads: same box, a warm candle glow. */
+.seance3d-loading {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: radial-gradient(ellipse 50% 40% at 50% 55%, rgb(var(--ember-rgb) / 0.12), transparent 70%);
+}
+
+@media (max-width: 560px) {
+  .seance3d-loading {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* ---------------------------------------------------------------- page transitions */
+/* A short crossfade between routes (View Transitions API, where supported). */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+
+:root[data-motion='reduce']::view-transition-old(root),
+:root[data-motion='reduce']::view-transition-new(root) {
   animation: none;
 }

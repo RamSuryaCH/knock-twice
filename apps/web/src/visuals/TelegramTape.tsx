@@ -45,7 +45,7 @@ export default function TelegramTape({ marks, text, label = 'TELEGRAM', live = f
           <span className="tape-cursor" />
         </div>
       </div>
-      {text !== undefined && <div className="tape-text">{text === '' ? '\u00a0' : text}</div>}
+      {text !== undefined && <div className="tape-text">{text === '' ? '\u00a0' : text.replace(/[<>]/g, '')}</div>}
     </div>
   );
 }

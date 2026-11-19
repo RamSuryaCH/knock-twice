@@ -32,7 +32,7 @@ export default function TapPad({ view, controller, label, size = 'panel', global
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    controller.down();
+    controller.down(e.timeStamp);
   };
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>): void => {
@@ -41,8 +41,8 @@ export default function TapPad({ view, controller, label, size = 'panel', global
     start.current = null;
     const dx = e.clientX - s.x;
     const dy = e.clientY - s.y;
-    if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) controller.up(dx > 0 ? 'accept' : 'erase');
-    else controller.up();
+    if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) controller.up(dx > 0 ? 'accept' : 'erase', e.timeStamp);
+    else controller.up(undefined, e.timeStamp);
   };
 
   const onPointerCancel = (): void => {
@@ -50,15 +50,15 @@ export default function TapPad({ view, controller, label, size = 'panel', global
     controller.cancelPress();
   };
 
-  const handleKey = (key: string, type: 'down' | 'up', repeat: boolean): boolean => {
+  const handleKey = (key: string, type: 'down' | 'up', repeat: boolean, stamp?: number): boolean => {
     if (disabled) return false;
     if (key === ' ' || key === 'Enter') {
       if (type === 'down' && !repeat && !keyDown.current) {
         keyDown.current = true;
-        controller.down();
+        controller.down(stamp);
       } else if (type === 'up' && keyDown.current) {
         keyDown.current = false;
-        controller.up();
+        controller.up(undefined, stamp);
       }
       return true;
     }
@@ -75,11 +75,11 @@ export default function TapPad({ view, controller, label, size = 'panel', global
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (globalKeys) return;
-    if (handleKey(e.key, 'down', e.repeat)) e.preventDefault();
+    if (handleKey(e.key, 'down', e.repeat, e.timeStamp)) e.preventDefault();
   };
   const onKeyUp = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (globalKeys) return;
-    if (handleKey(e.key, 'up', false)) e.preventDefault();
+    if (handleKey(e.key, 'up', false, e.timeStamp)) e.preventDefault();
   };
 
   useEffect(() => {
@@ -90,10 +90,10 @@ export default function TapPad({ view, controller, label, size = 'panel', global
       if (isTyping(e.target)) return;
       // Leave Enter and Space alone on buttons and links so they still activate.
       if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLElement && e.target.closest('button, a, summary') !== null) return;
-      if (handleKey(e.key, 'down', e.repeat)) e.preventDefault();
+      if (handleKey(e.key, 'down', e.repeat, e.timeStamp)) e.preventDefault();
     };
     const up = (e: globalThis.KeyboardEvent): void => {
-      if (handleKey(e.key, 'up', false)) e.preventDefault();
+      if (handleKey(e.key, 'up', false, e.timeStamp)) e.preventDefault();
     };
     const blur = (): void => {
       keyDown.current = false;

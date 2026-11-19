@@ -24,6 +24,8 @@ describe('screens (server-rendered markup)', () => {
     ['/pair', /Pair across/],
     ['/settings', /Tune the/],
     ['/join/ABC234', /Join room/],
+    ['/telegram', /Send a haunted/],
+    ['/hunt', /Ghost hunt/],
     ['/no/such/page', /The spirits say/],
   ];
 

@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 
 /**
@@ -41,10 +42,24 @@ export function useLocation(): Location {
 }
 
 export function navigate(to: string, options: { replace?: boolean } = {}): void {
-  if (options.replace) window.history.replaceState(null, '', to);
-  else window.history.pushState(null, '', to);
-  window.scrollTo({ top: 0 });
-  emit();
+  const go = (): void => {
+    if (options.replace) window.history.replaceState(null, '', to);
+    else window.history.pushState(null, '', to);
+    window.scrollTo({ top: 0 });
+    emit();
+  };
+  // Crossfade between pages where the browser supports it, unless motion is reduced.
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  const reduced = document.documentElement.dataset.motion === 'reduce';
+  if (typeof doc.startViewTransition === 'function' && !reduced) {
+    try {
+      doc.startViewTransition(() => flushSync(go));
+      return;
+    } catch {
+      // Fall through to a plain navigation.
+    }
+  }
+  go();
 }
 
 /** Change the address bar without re-rendering (e.g. after a room is created). */

@@ -1,0 +1,739 @@
+/*
+ * Haunted telegram: composer, sealed envelope, wax seal and the opened
+ * telegram form. Colours come from tokens, except the parchment, ink and wax
+ * of the envelope art and the paper form, which keep real material colours
+ * (like the spirit board). Paper text pairings: --tg-ink on --tg-paper 14.9:1,
+ * --tg-label on --tg-paper 7.7:1, --tg-red on --tg-paper 8.4:1.
+ *
+ * Motion: transform and opacity only, timed from the motion tokens, so
+ * everything collapses to an instant change under reduced motion. Explicit
+ * reduced-motion and high-contrast blocks are at the end of the file.
+ */
+
+.tg-page {
+  --tg-paper: #f4e6bf;
+  --tg-paper-deep: #e8d39d;
+  --tg-ink: #24160a;
+  --tg-label: #5a3f22;
+  --tg-red: #8a1a22;
+  --tg-env: #e6d09d;
+  --tg-env-deep: #cfb075;
+  --tg-env-edge: #b8955a;
+}
+
+/* ============================================================ compose */
+
+.tg-compose {
+  display: grid;
+  gap: var(--s-5);
+}
+
+@media (min-width: 880px) {
+  .tg-compose {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+}
+
+.tg-card .h3 {
+  margin: 0 0 var(--s-2);
+}
+
+.tg-field {
+  margin-top: var(--s-5);
+}
+
+.tg-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.tg-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--parchment-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-count.is-full {
+  color: var(--brass);
+}
+
+.tg-textarea {
+  display: block;
+  min-height: 7.5rem;
+  resize: vertical;
+  line-height: var(--lh-body);
+}
+
+.tg-removed {
+  color: var(--ember);
+}
+
+.tg-actions {
+  margin-top: var(--s-5);
+}
+
+.tg-tape {
+  margin-block: var(--s-4);
+}
+
+.tg-preview-empty {
+  margin: 0;
+}
+
+.tg-preview-facts {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+}
+
+.tg-preview-facts dt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hex);
+}
+
+.tg-preview-facts dd {
+  margin: var(--s-1) 0 0;
+  color: var(--parchment);
+}
+
+.tg-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+/* The sealed result panel. */
+.tg-sealed {
+  display: grid;
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+  animation: tg-rise calc(var(--dur-3) * 1.2) var(--ease-out) both;
+}
+
+@media (min-width: 880px) {
+  .tg-sealed {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.tg-sealed-art {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+}
+
+.tg-sealed-main .muted {
+  margin: 0 0 var(--s-4);
+}
+
+.tg-link {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+
+.tg-copy-status {
+  min-height: 1.6em;
+  margin: var(--s-3) 0 0;
+  color: var(--ecto);
+  font-size: var(--fs-sm);
+}
+
+.tg-sealed-qr {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  max-width: 14rem;
+  text-align: center;
+}
+
+.tg-sealed-qr .field-hint {
+  margin: 0;
+}
+
+/* ============================================================ receive */
+
+.tg-receive-head {
+  text-align: center;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+.tg-status {
+  min-height: 1.6em;
+  margin: 0 auto var(--s-3);
+  text-align: center;
+  color: var(--ecto);
+  font-size: var(--fs-sm);
+}
+
+.tg-status:focus {
+  outline: none;
+}
+
+.tg-status:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--r-sm);
+}
+
+.tg-stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-6);
+  padding-top: var(--s-8);
+  padding-bottom: var(--s-4);
+}
+
+.tg-break {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  text-align: center;
+}
+
+.tg-break .field-hint {
+  margin: 0;
+}
+
+/* The envelope, seen from the back with its flap sealed. */
+.tg-envelope {
+  position: relative;
+  width: min(100%, 32rem);
+  aspect-ratio: 7 / 5;
+  perspective: 1400px;
+}
+
+.tg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.tg-deckled {
+  filter: var(--tg-deckle) drop-shadow(0 3px 2px rgb(40 20 6 / 0.35));
+}
+
+.tg-env-glow {
+  position: absolute;
+  inset: -18% -14% -24%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--brass-rgb) / 0.32), rgb(var(--brass-rgb) / 0.1) 55%, transparent);
+  animation: tg-candle 3.4s var(--ease-glide) infinite alternate;
+  pointer-events: none;
+}
+
+.tg-env-back {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 3px;
+  background:
+    radial-gradient(120% 90% at 20% 15%, rgb(255 248 225 / 0.45), transparent 55%),
+    radial-gradient(60% 50% at 82% 78%, rgb(120 70 20 / 0.18), transparent 70%),
+    linear-gradient(160deg, var(--tg-env), var(--tg-env-deep));
+  box-shadow:
+    0 0 0 1px var(--tg-env-edge) inset,
+    0 30px 60px -24px rgb(0 0 0 / 0.85);
+}
+
+.tg-env-letter {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 7%;
+  height: 72%;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 7% 8%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--tg-paper), var(--tg-paper-deep));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 6px 14px -8px rgb(40 20 6 / 0.6);
+  transform: translateY(0);
+  transition: transform calc(var(--dur-3) * 1.5) var(--ease-out) calc(var(--dur-3) * 1.55);
+}
+
+.tg-env-letter-head {
+  font-family: var(--font-mono);
+  font-size: clamp(0.55rem, 0.4rem + 0.6vw, 0.8rem);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--tg-ink);
+  border-bottom: 3px double var(--tg-red);
+  padding-bottom: 0.35rem;
+}
+
+.tg-env-letter-line {
+  display: block;
+  height: 2px;
+  width: 92%;
+  background: rgb(90 63 34 / 0.35);
+}
+
+.tg-env-letter-line-short {
+  width: 58%;
+}
+
+.tg-env-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tg-env-front-face {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%);
+  background:
+    linear-gradient(28deg, transparent 49.6%, rgb(90 50 15 / 0.16) 50%, transparent 50.6%),
+    linear-gradient(-28deg, transparent 49.6%, rgb(90 50 15 / 0.16) 50%, transparent 50.6%),
+    radial-gradient(70% 60% at 30% 85%, rgb(120 70 20 / 0.16), transparent 70%),
+    linear-gradient(180deg, #e9d5a3, #d5b87d);
+}
+
+.tg-env-postmark {
+  position: absolute;
+  right: 7%;
+  bottom: 9%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 5.2rem;
+  height: 5.2rem;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid #6b2a1c;
+  color: #6b2a1c;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+  line-height: 1.5;
+  transform: rotate(-12deg);
+  align-content: center;
+}
+
+.tg-env-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 60%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  transform: rotateX(0deg);
+  transition:
+    transform calc(var(--dur-3) * 1.5) var(--ease-out) calc(var(--dur-3) * 0.65),
+    z-index 0s linear calc(var(--dur-3) * 1.4);
+}
+
+.tg-env-flap-face {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 52% 98%, 50% 100%, 48% 98%);
+  background:
+    radial-gradient(80% 70% at 50% 10%, rgb(255 248 225 / 0.4), transparent 60%),
+    linear-gradient(180deg, #ecd9a9, #d9be84);
+}
+
+.tg-seal {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  z-index: 5;
+  width: 112px;
+  height: 112px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 6px 8px rgb(30 4 8 / 0.55)) drop-shadow(0 0 18px rgb(var(--brass-rgb) / 0.25));
+}
+
+.tg-seal-half {
+  position: absolute;
+  inset: 0;
+  transform: translate(0, 0) rotate(0deg);
+  opacity: 1;
+  transition:
+    transform calc(var(--dur-3) * 1.2) var(--ease-glide),
+    opacity calc(var(--dur-3) * 1.2) var(--ease-out);
+}
+
+.tg-seal-left {
+  clip-path: polygon(0 0, 52% 0, 46% 22%, 55% 40%, 44% 60%, 53% 78%, 47% 100%, 0 100%);
+}
+
+.tg-seal-right {
+  clip-path: polygon(52% 0, 100% 0, 100% 100%, 47% 100%, 53% 78%, 44% 60%, 55% 40%, 46% 22%);
+}
+
+/* Breaking the seal: the wax splits, the flap lifts, the letter rises. */
+.tg-envelope.is-opening .tg-seal-left {
+  transform: translate(-22px, 38px) rotate(-24deg);
+  opacity: 0;
+}
+
+.tg-envelope.is-opening .tg-seal-right {
+  transform: translate(20px, 44px) rotate(20deg);
+  opacity: 0;
+}
+
+.tg-envelope.is-opening .tg-env-flap {
+  transform: rotateX(180deg);
+  z-index: 0;
+}
+
+.tg-envelope.is-opening .tg-env-letter {
+  transform: translateY(-52%);
+}
+
+/* ============================================================ the telegram form */
+
+.tg-opened {
+  display: grid;
+  gap: var(--s-6);
+}
+
+@media (min-width: 960px) {
+  .tg-opened {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+}
+
+.tg-opened-side {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.tg-opened-side .tg-actions {
+  margin-top: 0;
+}
+
+.tg-form {
+  position: relative;
+  padding: clamp(1.1rem, 0.6rem + 2vw, 2rem);
+  border-radius: 3px;
+  border: 1px solid var(--tg-env-edge);
+  background:
+    radial-gradient(90% 70% at 15% 10%, rgb(255 252 235 / 0.55), transparent 60%),
+    radial-gradient(50% 40% at 90% 95%, rgb(140 90 30 / 0.14), transparent 70%),
+    linear-gradient(180deg, var(--tg-paper), var(--tg-paper-deep));
+  color: var(--tg-ink);
+  font-family: var(--font-mono);
+  box-shadow:
+    0 0 0 6px rgb(var(--ink-0-rgb) / 0.35),
+    0 30px 70px -30px rgb(var(--brass-rgb) / 0.55),
+    0 24px 50px -28px rgb(0 0 0 / 0.9);
+  animation: tg-rise calc(var(--dur-3) * 1.4) var(--ease-out) both;
+}
+
+.tg-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 4px double var(--tg-red);
+}
+
+.tg-company {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 0.8rem + 1vw, 1.4rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tg-ink);
+}
+
+.tg-company:focus {
+  outline: none;
+}
+
+.tg-company:focus-visible {
+  outline: 3px solid var(--tg-red);
+  outline-offset: 4px;
+}
+
+.tg-form-kind {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  color: var(--tg-red);
+}
+
+.tg-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.tg-lamp-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  border: 1px solid var(--tg-red);
+  background: transparent;
+}
+
+.tg-lamp.is-on .tg-lamp-dot {
+  background: var(--tg-red);
+  animation: tg-lamp 1.6s var(--ease-glide) infinite alternate;
+}
+
+.tg-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--s-3) var(--s-4);
+  margin: var(--s-4) 0;
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid rgb(90 63 34 / 0.35);
+}
+
+.tg-fields dt {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tg-label);
+}
+
+.tg-fields dd {
+  margin: var(--s-1) 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tg-body {
+  min-height: 7rem;
+  padding: var(--s-2) 0;
+  background-image: repeating-linear-gradient(180deg, transparent 0, transparent calc(1.7em - 1px), rgb(90 63 34 / 0.18) calc(1.7em - 1px), rgb(90 63 34 / 0.18) 1.7em);
+  font-size: clamp(1.25rem, 1rem + 1.3vw, 1.85rem);
+}
+
+.tg-message {
+  margin: 0;
+  line-height: 1.7;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  word-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.tg-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.tg-ch {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(-0.18em) scale(1.2);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-spring);
+}
+
+.tg-ch.is-printed {
+  opacity: 1;
+  transform: none;
+}
+
+.tg-stop {
+  color: var(--tg-red);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+.tg-stop.is-printed {
+  opacity: 1;
+}
+
+.tg-signed {
+  margin: var(--s-4) 0 0;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.tg-signed-label {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.14em;
+  color: var(--tg-label);
+}
+
+.tg-fineprint {
+  margin: var(--s-4) 0 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid rgb(90 63 34 / 0.35);
+  font-size: var(--fs-xs);
+  color: var(--tg-label);
+}
+
+.tg-crumbled {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+/* ============================================================ keyframes */
+
+@keyframes tg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tg-candle {
+  from {
+    opacity: 0.72;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes tg-lamp {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ============================================================ reduced motion */
+
+:root[data-motion='reduce'] .tg-sealed,
+:root[data-motion='reduce'] .tg-env-glow,
+:root[data-motion='reduce'] .tg-env-letter,
+:root[data-motion='reduce'] .tg-env-flap,
+:root[data-motion='reduce'] .tg-seal-half,
+:root[data-motion='reduce'] .tg-form,
+:root[data-motion='reduce'] .tg-ch,
+:root[data-motion='reduce'] .tg-stop,
+:root[data-motion='reduce'] .tg-lamp-dot {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion='reduce'] .tg-ch {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .tg-sealed,
+  :root:not([data-motion='full']) .tg-env-glow,
+  :root:not([data-motion='full']) .tg-env-letter,
+  :root:not([data-motion='full']) .tg-env-flap,
+  :root:not([data-motion='full']) .tg-seal-half,
+  :root:not([data-motion='full']) .tg-form,
+  :root:not([data-motion='full']) .tg-ch,
+  :root:not([data-motion='full']) .tg-stop,
+  :root:not([data-motion='full']) .tg-lamp-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  :root:not([data-motion='full']) .tg-ch {
+    transform: none;
+  }
+}
+
+/* ============================================================ high contrast */
+
+:root[data-theme='contrast'] .tg-page {
+  --tg-paper: var(--ink-0);
+  --tg-paper-deep: var(--ink-0);
+  --tg-ink: var(--parchment);
+  --tg-label: var(--parchment-dim);
+  --tg-red: var(--brass);
+  --tg-env-edge: var(--parchment);
+}
+
+:root[data-theme='contrast'] .tg-deckled,
+:root[data-theme='contrast'] .tg-seal,
+:root[data-theme='contrast'] .tg-sealed-art {
+  filter: none;
+}
+
+:root[data-theme='contrast'] .tg-env-glow,
+:root[data-theme='contrast'] .tg-env-front,
+:root[data-theme='contrast'] .tg-env-postmark,
+:root[data-theme='contrast'] .tg-env-flap {
+  display: none;
+}
+
+:root[data-theme='contrast'] .tg-env-back {
+  background: var(--ink-0);
+  border: 2px solid var(--parchment);
+  box-shadow: none;
+}
+
+:root[data-theme='contrast'] .tg-env-letter {
+  background: var(--ink-0);
+  border: 2px solid var(--brass);
+  box-shadow: none;
+}
+
+:root[data-theme='contrast'] .tg-env-letter-line {
+  background: var(--parchment);
+}
+
+:root[data-theme='contrast'] .wax-body,
+:root[data-theme='contrast'] .wax-well {
+  fill: var(--brass);
+}
+
+:root[data-theme='contrast'] .wax-drip,
+:root[data-theme='contrast'] .wax-glint,
+:root[data-theme='contrast'] .wax-ring-hi {
+  display: none;
+}
+
+:root[data-theme='contrast'] .wax-seal g path,
+:root[data-theme='contrast'] .wax-seal g circle,
+:root[data-theme='contrast'] .wax-ring {
+  stroke: var(--ink-0);
+}
+
+:root[data-theme='contrast'] .wax-seal g circle[fill]:not([fill='none']) {
+  fill: var(--ink-0);
+}
+
+:root[data-theme='contrast'] .tg-form {
+  background: var(--ink-0);
+  border: 2px solid var(--parchment);
+  box-shadow: none;
+}
+
+:root[data-theme='contrast'] .tg-body {
+  background-image: none;
+}
+
+:root[data-theme='contrast'] .tg-fields,
+:root[data-theme='contrast'] .tg-fineprint {
+  border-color: var(--parchment);
+}

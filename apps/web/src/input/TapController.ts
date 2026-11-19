@@ -77,13 +77,24 @@ export class TapController {
     };
   }
 
-  /** Key or pointer went down. */
-  down(): void {
+  /**
+   * When the press really happened. Input events carry their own timestamp on
+   * the same clock as performance.now(), so a busy main thread does not
+   * stretch a dot into a dash. Anything in the future or missing falls back
+   * to now.
+   */
+  private at(stamp: number | undefined, now: number): number {
+    return stamp !== undefined && Number.isFinite(stamp) && stamp <= now && now - stamp < 1000 ? stamp : now;
+  }
+
+  /** Key or pointer went down. `stamp` is the input event's timeStamp, if known. */
+  down(stamp?: number): void {
     if (this.disposed || this.downAt !== null) return;
-    this.downAt = this.clock.now();
+    const now = this.clock.now();
+    this.downAt = this.at(stamp, now);
     this.armed = false;
     this.cancelTick();
-    const holdMs = this.decoder.longHoldMs();
+    const holdMs = Math.max(0, this.decoder.longHoldMs() - (now - this.downAt));
     this.armTimer = this.clock.setTimeout(() => {
       this.armed = true;
       this.emit({ type: 'armed' });
@@ -93,10 +104,10 @@ export class TapController {
   }
 
   /** Key or pointer went up. `gesture` turns the press into a swipe instead of a tap. */
-  up(gesture?: TapGesture): void {
+  up(gesture?: TapGesture, stamp?: number): void {
     if (this.disposed || this.downAt === null) return;
     const start = this.downAt;
-    const end = this.clock.now();
+    const end = Math.max(start, this.at(stamp, this.clock.now()));
     this.downAt = null;
     this.armed = false;
     if (this.armTimer !== null) this.clock.clearTimeout(this.armTimer);

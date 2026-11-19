@@ -93,6 +93,22 @@ format (front matter for config, body for the system prompt):
 Each agent loads only the steering it needs through `resources`, because custom
 agents do not include steering automatically.
 
+### Parallel subagents for the Kiroween redesign
+
+The second design pass ran three subagents in parallel, each with a written
+file contract (the files it may create, and the shared files it must not touch).
+The 3D seance table, Haunted telegrams and Ghost hunt were built at the same
+time without merge conflicts. The lead agent then wired the routes, the
+navigation and the landing page, and ran the full test and browser suite on the
+result. Each subagent had to deliver its own pure logic module with fast-check
+properties, so every new feature arrived with tests, not just a screen.
+
+The browser smoke test also found a real timing issue. A 90 ms test key press
+landed on the decoder's dot-dash boundary once Playwright's own delay was
+added. The fix was to time presses from each input event's `timeStamp`
+instead of the moment the handler runs. A busy main thread can no longer
+stretch a dot into a dash on a real phone, and a unit test covers it.
+
 ## 5. MCP
 
 [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) holds credential-free
@@ -120,11 +136,15 @@ project learned so any Kiro user can build Morse haptics:
 
 ## 7. Property-based testing
 
-Kiro specs treat correctness properties as first-class. This repo has 30
-fast-check properties across the engine (15 at 250 runs), the protocol (12 at
-300 runs) and the relay (3: random frame sequences never crash the hub, every
-message acked exactly once and delivered in order, and the same against a real
-socket). The full suite is 290 tests and runs in under 2 seconds.
+Kiro specs treat correctness properties as first-class. This repo has 40
+fast-check properties: the engine (15 at 250 runs), the protocol (12 at 300
+runs), the relay (3: random frame sequences never crash the hub, every message
+is acked exactly once and delivered in order, and the same against a real
+socket), haunted telegram links (4: round trip, never throws on arbitrary
+input, only encodable output, cleaning is idempotent) and Ghost hunt (6: same
+seed and actions give the same game, score never drops, candles stay between 0
+and 3, the game ends exactly when it should, calm mode never loses a candle).
+The full suite is 380 tests in 26 files.
 
 ## What I would do differently
 

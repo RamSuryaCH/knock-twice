@@ -23,6 +23,9 @@ Originally served by Google Fonts.
   are hand-written SVG (`apps/web/src/visuals`, `apps/web/public/icons`).
   PNG icons and `og-image.png` are rendered from that SVG by
   `apps/web/scripts/render-assets.mjs`.
+- The 3D seance table (`apps/web/src/visuals/three/`) is built from three.js
+  primitives with procedural Canvas2D textures: walnut grain, board lettering,
+  velvet, flames and the contact shadow. There are no 3D model files.
 - The night sky (stars, full moon, clouds and ground fog) is one WebGL
   fragment shader in `apps/web/src/visuals/NightSky.tsx`. Ectoplasm particles
   are drawn live on a 2D canvas. The paper grain is an SVG
@@ -42,6 +45,7 @@ Originally served by Google Fonts.
 | zod | MIT |
 | hono, @hono/node-server | MIT |
 | ws | MIT |
+| three (3D seance table, loaded on demand) | MIT |
 
 Development only: vite (MIT), vitest (MIT), typescript (Apache-2.0),
 fast-check (MIT), axe-core (MPL-2.0, used only in the browser smoke test),

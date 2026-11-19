@@ -60,8 +60,19 @@ questions. The spirits were a hoax. The need to be heard was real.
   reader's screen stays awake, a
   keyboard-reachable Leave room control frees the seat, and a freed seat starts
   empty: the next person to take it never receives the earlier conversation.
-- **Four ways to use it:** a 60 second judge tour, a five lesson tutorial, face
-  to face on one phone, or two phones paired by room code or QR.
+- **Six ways to use it:** a 60 second judge tour, a five lesson tutorial, face
+  to face on one phone, two phones paired by room code or QR, the Ghost hunt
+  practice game, and haunted telegrams.
+- **Ghost hunt** (`/hunt`). A Morse practice game. Ghosts drift down a
+  hallway, each carrying a letter, and you knock the letter to send them home.
+  The pace adapts to the speed the decoder learns from your taps. Calm mode never
+  takes a candle, and "Feel each ghost" plays every letter as touch so it can
+  be played without sight. The rules are a pure, seeded reducer with property tests.
+- **Haunted telegrams** (`/telegram`). Seal a short message in a link. The
+  words live only in the URL hash and never reach the server. The recipient
+  breaks a wax seal and feels the message as vibration and tone. Incoming links
+  are untrusted: size-capped, strictly decoded, validated with zod, and stripped
+  of anything Morse cannot carry.
 - **Works offline** (service worker) except pairing. No account. No tracking.
 - **Accessible by design:** WCAG 2.2 AA with zero axe-core violations on every
   route in both themes, full keyboard tap pad, reduced motion, high contrast,
@@ -79,7 +90,10 @@ Every Halloween element is tied to the product, not pasted on top of it.
 | Graveyard of dead tech | The history is told as four headstones: 1844, 1848, 2013, and a 2026 stone that has risen and glows. |
 | Ritual candles | The four steps of a conversation are candles that light one by one as you scroll. |
 | Lantern wall | The seven reader shortcut words are written in ghost ink. A lantern follows the mouse to reveal them. Touch, keyboard, screen reader and reduced motion users get the whole wall lit, and the words are always real text. |
-| Tarot cards | The four modes are cards: The Judge, The Student, The Table and The Wire. |
+| 3D seance table | A three.js scene: a walnut spirit board on velvet, wax candles that cast real soft shadows, and a lacquered planchette with a brass rim. A critically damped spring glides it to each letter, and its lens glows while the key is down. Everything is procedural and loads as a separate chunk. It pauses off screen, draws still frames under reduced motion, and falls back to the SVG table without WebGL or in high contrast. |
+| Tarot cards | The six modes are cards: The Judge, The Student, The Table, The Wire, The Hunter and The Messenger. |
+| Ghost hunt hallway | A one-point-perspective corridor with watching portraits and a sconce. Sheet ghosts grow as they approach and dissolve into ectoplasm when banished. |
+| Wax-sealed telegram | A parchment envelope with a red wax seal. Break it and a Kiroween Telegraph Co. form prints the message letter by letter as it knocks. |
 | Summoning circle | The tap pad sits inside an etched circle that brightens on press and never moves. |
 
 High contrast mode removes all of it, and reduced motion stops all of it.
@@ -92,6 +106,7 @@ High contrast mode removes all of it, and reduced motion stops all of it.
 | ![Tutorial lesson](docs/screenshots/02-tutorial.png) | ![Face to face mode on one device](docs/screenshots/05-face-to-face.png) |
 | ![Paired speaker view](docs/screenshots/08-paired-speaker.png) | ![Paired tapper view on a phone](docs/screenshots/09-paired-tapper.png) |
 | ![Settings](docs/screenshots/06-settings.png) | ![High contrast theme](docs/screenshots/10-high-contrast.png) |
+| ![An opened haunted telegram](docs/screenshots/11-telegram.png) | ![Ghost hunt in play](docs/screenshots/12-ghost-hunt.png) |
 
 ## Try it in 60 seconds
 
@@ -163,7 +178,7 @@ NODE_ENV=production node apps/server/dist/index.js
 
 ```bash
 pnpm -r typecheck
-pnpm test                                    # 290 tests in 23 files
+pnpm test                                    # 380 tests in 26 files
 pnpm exec vitest run --project morse-core    # or protocol, server, web
 ```
 
@@ -172,10 +187,10 @@ pnpm exec vitest run --project morse-core    # or protocol, server, web
 | morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
 | protocol | 31 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
 | server | 112 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops or adds a NOT or a number rejected, shared model budget, preview and delivery share one cached model call, held messages reported delivered or expired, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
-| web | 63 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
+| web | 153 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock (timed from input event timestamps), room client backoff and resume, screen landmarks and labels, the 3D table's spring and board mapping, telegram links (round trip, hostile payloads, bad UTF-8, 4 properties), Ghost hunt rules (seeded determinism, candles and score invariants, calm mode) |
 
-Browser smoke test with axe-core (18 checks, including two pages pairing and
-talking):
+Browser smoke test with axe-core (25 checks, including two pages pairing and
+talking, a telegram sealed and opened, and a Ghost hunt round):
 
 ```bash
 pnpm -r build

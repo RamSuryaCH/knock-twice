@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
 import CapabilityPanel from '../components/CapabilityPanel';
 import Layout from '../components/Layout';
 import { swell, useHauntKeyDown } from '../lib/haunt';
@@ -6,7 +6,9 @@ import { Link } from '../lib/router';
 import { knockTwice } from '../lib/sfx';
 import { useReveal } from '../lib/useReveal';
 import { usePlayer } from '../output/player';
-import Apparatus from '../visuals/Apparatus';
+import { useSettings } from '../lib/settings';
+import Apparatus, { useShownView } from '../visuals/Apparatus';
+import TelegramTape from '../visuals/TelegramTape';
 import Bats from '../visuals/Bats';
 import Candle from '../visuals/Candle';
 import Ectoplasm from '../visuals/Ectoplasm';
@@ -83,6 +85,24 @@ const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; ti
     to: '/pair',
     cta: 'Pair now',
   },
+  {
+    numeral: 'V',
+    arcana: 'The Hunter',
+    emblem: 'ghost',
+    title: 'Ghost hunt',
+    body: 'A Morse game. Ghosts drift down a hallway carrying letters, and you knock each one home. Calm mode and play by feel alone.',
+    to: '/hunt',
+    cta: 'Enter the hall',
+  },
+  {
+    numeral: 'VI',
+    arcana: 'The Messenger',
+    emblem: 'envelope',
+    title: 'Haunted telegram',
+    body: 'Seal a message in wax inside a link. Whoever opens it feels your words as vibration. Nothing is stored on a server.',
+    to: '/telegram',
+    cta: 'Send a telegram',
+  },
 ];
 
 const CHARMS: ReadonlyArray<{ title: string; body: string; glyph: string }> = [
@@ -95,6 +115,51 @@ const CHARMS: ReadonlyArray<{ title: string; body: string; glyph: string }> = [
 ];
 
 const TITLE_A = 'Knock twice';
+
+const SeanceTable3D = lazy(() => import('../visuals/three/SeanceTable3D'));
+
+/** If the 3D chunk fails to load or throws, fall back to the SVG table. */
+class TableBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function hasWebGL(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const c = document.createElement('canvas');
+    return c.getContext('webgl2') !== null || c.getContext('webgl') !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The seance table: the 3D scene with the telegram tape, or the SVG apparatus. */
+function SeanceTable({ view }: { view: ReturnType<typeof usePlayer>['view'] }) {
+  const { theme } = useSettings();
+  const [webgl] = useState(hasWebGL);
+  const [lost, setLost] = useState(false);
+  const shown = useShownView(view, 'KNOCK TWICE', true);
+  const svg = <Apparatus view={shown} tapeLabel="TELEGRAM" />;
+  if (!webgl || lost || theme === 'contrast') return svg;
+  return (
+    <div className="table3d">
+      <TableBoundary fallback={svg}>
+        <Suspense fallback={<div className="seance3d seance3d-loading" aria-hidden="true" />}>
+          <SeanceTable3D view={shown} onFallback={() => setLost(true)} />
+        </Suspense>
+      </TableBoundary>
+      <div aria-hidden="true">
+        <TelegramTape marks={shown.tape} text={shown.printed} label="TELEGRAM" live={shown.playing} />
+      </div>
+    </div>
+  );
+}
 
 function Graves() {
   const [ref, shown] = useReveal<HTMLOListElement>(0.2);
@@ -230,7 +295,7 @@ export default function Landing() {
           </div>
           <div className="hero-stage">
             <Ectoplasm className="hero-ecto" density={26} />
-            <Apparatus view={view} idleText="KNOCK TWICE" tapeLabel="TELEGRAM" publishKey />
+            <SeanceTable view={view} />
           </div>
         </div>
       </section>
@@ -276,7 +341,7 @@ export default function Landing() {
           <h2 id="modes-title" className="h2">
             Draw a <em>card</em>
           </h2>
-          <p className="section-lede">Four ways to sit at the table. Every one works on a phone.</p>
+          <p className="section-lede">Six ways to sit at the table. Every one works on a phone.</p>
         </header>
         <ul className="tarot-grid">
           {CARDS.map((c) => (

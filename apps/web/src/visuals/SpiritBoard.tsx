@@ -6,7 +6,7 @@ import { useId, useMemo } from 'react';
  * as real text elsewhere, so the whole board is aria-hidden.
  */
 
-interface Glyph {
+export interface Glyph {
   label: string;
   x: number;
   y: number;
@@ -29,7 +29,7 @@ function arc(letters: string[], radius: number, from: number, to: number, size: 
   });
 }
 
-function layout(): Map<string, Glyph> {
+export function layout(): Map<string, Glyph> {
   const glyphs = [
     ...arc(ROW_1, 320, 219, 321, 38),
     ...arc(ROW_2, 222, 225, 315, 33),

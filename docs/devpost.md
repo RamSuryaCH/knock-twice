@@ -46,8 +46,14 @@ app learns that rhythm, decodes the taps, shows the reply and speaks it aloud.
 - **Honest receipts**: "Delivered" only when the reader received the message;
   "Waiting for the reader" while they are offline, and "Not delivered" if their
   seat is freed first.
-- **Four modes**: a 60 second tour for judges, a five lesson tutorial, face to
-  face on one phone, and two phones paired by room code or QR.
+- **Six modes**: a 60 second tour for judges, a five lesson tutorial, face to
+  face on one phone, two phones paired by room code or QR, **Ghost hunt** (a
+  Morse practice game you can play by feel alone), and **haunted telegrams** (a
+  wax-sealed message inside a link that the recipient feels as vibration; the
+  words never touch the server).
+- **A Kiroween night you can feel**: a 3D seance table in three.js whose
+  planchette glides to each letter while it is felt, a shader-drawn moonlit
+  sky, and a haunted house whose window keys the same Morse on the same clock.
 - **Offline first, no accounts, no tracking.** Hindi and English speech input.
 - **WCAG 2.2 AA** with zero axe-core violations on every route, keyboard tap
   pad, high contrast theme, reduced motion.
@@ -69,6 +75,9 @@ I built it solo in Kiro, spec first.
   that drives the app through the Playwright MCP server, and a seance designer.
 - **A custom power**, `morse-haptics`, packaging what I learned about haptic
   Morse into two skills anyone can install.
+- **Parallel subagents** for the redesign. The 3D table, telegrams and Ghost hunt
+  were built at the same time under written file contracts. Each came with its
+  own property tests, then I wired them in and ran the full browser suite.
 
 Stack: TypeScript everywhere, a dependency-free Morse engine shared by browser
 and server, zod schemas for every message, Hono and ws for a single-container
@@ -95,7 +104,7 @@ gzip.
 
 ## Accomplishments that I'm proud of
 
-- 290 tests, 30 of them property-based, all green in under 2 seconds.
+- 380 tests, 40 of them property-based, all green.
 - Zero axe-core violations on every route in both themes.
 - A real two-device conversation that survives a dropped connection and
   replays missed messages, queued so the reader feels every one in order.
@@ -118,7 +127,7 @@ gzip.
 
 ## Built with
 
-TypeScript, React 19, Vite, Node.js 22, Hono, ws, zod, Amazon Bedrock (Nova
+TypeScript, React 19, Vite, three.js, WebGL shaders, Node.js 22, Hono, ws, zod, Amazon Bedrock (Nova
 Micro, Converse API), Web Speech API, Web Audio API, Vibration API, Wake Lock
 API, Service Worker, Vitest, fast-check, Playwright, axe-core, Docker, Render,
 Fly.io, Kiro.

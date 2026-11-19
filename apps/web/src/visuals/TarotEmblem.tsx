@@ -3,7 +3,7 @@
  * stroke colour (currentColor), so they follow the theme and high contrast.
  */
 
-export type Emblem = 'eye' | 'candle' | 'hands' | 'wire';
+export type Emblem = 'eye' | 'candle' | 'hands' | 'wire' | 'ghost' | 'envelope';
 
 export default function TarotEmblem({ kind, className }: { kind: Emblem; className?: string }) {
   return (
@@ -46,6 +46,28 @@ export default function TarotEmblem({ kind, className }: { kind: Emblem; classNa
             <circle cx="60" cy="56" r="10" strokeOpacity="0.6" />
             <circle cx="60" cy="56" r="18" strokeOpacity="0.3" />
             <path d="M24 96 L 96 96" strokeOpacity="0.6" />
+          </>
+        )}
+        {kind === 'ghost' && (
+          <>
+            {/* A sheet ghost carrying a letter down a hallway */}
+            <path d="M40 92 L 40 54 C 40 36 50 26 60 26 C 70 26 80 36 80 54 L 80 92 L 74 86 L 67 92 L 60 86 L 53 92 L 46 86 Z" />
+            <circle cx="53" cy="52" r="3.5" fill="currentColor" />
+            <circle cx="67" cy="52" r="3.5" fill="currentColor" />
+            <path d="M55 64 Q 60 69 65 64" />
+            <path d="M24 100 L 44 80 M 96 100 L 76 80" strokeOpacity="0.5" />
+            <text x="60" y="80" textAnchor="middle" fontSize="13" fill="currentColor" stroke="none" fontFamily="serif">E</text>
+          </>
+        )}
+        {kind === 'envelope' && (
+          <>
+            {/* A sealed envelope with a wax seal and Morse along the edge */}
+            <rect x="24" y="40" width="72" height="48" rx="3" />
+            <path d="M24 42 L 60 68 L 96 42" />
+            <circle cx="60" cy="68" r="8" fill="currentColor" fillOpacity="0.3" />
+            <circle cx="57" cy="68" r="1.6" fill="currentColor" />
+            <circle cx="63" cy="68" r="1.6" fill="currentColor" />
+            <path d="M30 98 L 34 98 M 40 98 L 50 98 M 56 98 L 60 98 M 66 98 L 76 98 M 82 98 L 86 98" />
           </>
         )}
         {kind === 'wire' && (

@@ -9,6 +9,8 @@ const NAV: ReadonlyArray<{ to: string; label: string }> = [
   { to: '/tour', label: 'Judge tour' },
   { to: '/face', label: 'Face to face' },
   { to: '/pair', label: 'Pair devices' },
+  { to: '/hunt', label: 'Ghost hunt' },
+  { to: '/telegram', label: 'Telegram' },
   { to: '/settings', label: 'Settings' },
 ];
 

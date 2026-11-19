@@ -26,6 +26,28 @@ function setup(initialWpm = 12) {
 }
 
 describe('TapController', () => {
+  it('times presses from input event timestamps, so a late event does not stretch a dot', () => {
+    const { clock, tap } = setup();
+    clock.advance(10_000);
+    // A 90 ms press whose release event is handled 400 ms late by a busy page.
+    const pressedAt = clock.now();
+    tap.down(pressedAt);
+    clock.advance(490);
+    tap.up(undefined, pressedAt + 90);
+    clock.advance(1500);
+    expect(tap.state.draft.trim()).toBe('E');
+  });
+
+  it('ignores timestamps from the future or far in the past', () => {
+    const { clock, tap } = setup();
+    clock.advance(10_000);
+    tap.down(clock.now() + 5000);
+    clock.advance(90);
+    tap.up(undefined, -50_000);
+    clock.advance(1500);
+    expect(tap.state.draft.trim()).toBe('E');
+  });
+
   it('decodes SOS from simulated presses and sends on a long hold', () => {
     const { clock, tap, events, word } = setup();
     word('SOS', 100);

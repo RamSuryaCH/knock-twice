@@ -58,7 +58,11 @@ try {
   // Tutorial: knock E with the Space key
   await page.goto(`${BASE}/tutorial`, { waitUntil: 'networkidle' });
   await page.locator('body').click({ position: { x: 5, y: 300 } });
-  await key(page, 90);
+  await page.waitForTimeout(600);
+  // Playwright adds about 80 ms between key down and key up, so a 90 ms hold
+  // lands near 170 ms: on the dot/dash boundary (sqrt(3) units, 173 ms at
+  // 12 WPM). Ask for 30 ms so the real press is a clear dot.
+  await key(page, 30);
   // The decoder commits a letter after a letter gap (about 1 s at the starting speed), so wait for it.
   await page.waitForFunction(() => document.querySelector('.lesson-result')?.textContent?.includes('You knocked E') === true, null, { timeout: 4000 }).catch(() => undefined);
   check((await page.locator('.lesson-result').textContent())?.includes('You knocked E') === true, `tutorial lesson 1 passes with Space (decoded ${JSON.stringify(await page.locator('.tappad-draft').first().textContent())})`);
@@ -91,6 +95,30 @@ try {
   await axe(page, 'settings');
   await page.goto(`${BASE}/pair`, { waitUntil: 'networkidle' });
   await axe(page, 'pair');
+
+  // Haunted telegram: compose, seal, open the link, break the seal
+  await page.goto(`${BASE}/telegram`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Your message').fill('Are you okay?');
+  await page.getByRole('button', { name: 'Seal the telegram' }).click();
+  const tgLink = await page.locator('input[readonly]').first().inputValue();
+  await page.waitForTimeout(800);
+  check(/\/telegram#m=[A-Za-z0-9_-]+$/.test(tgLink), 'telegram sealed into a link');
+  await axe(page, 'telegram compose');
+  await page.goto(tgLink, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Break the seal' }).click();
+  await page.waitForTimeout(3000);
+  check((await page.locator('main').textContent())?.includes('R U OK') === true, 'telegram opens and shows the message');
+  await shot(page, '11-telegram');
+  await axe(page, 'telegram open');
+
+  // Ghost hunt: the spirits play a round
+  await page.goto(`${BASE}/hunt`, { waitUntil: 'networkidle' });
+  await axe(page, 'ghost hunt start');
+  await page.getByRole('button', { name: 'Let the spirits play' }).first().click();
+  await page.waitForFunction(() => /Banished/.test(document.querySelector('main')?.textContent ?? ''), null, { timeout: 25_000 }).catch(() => undefined);
+  check(/Banished/.test((await page.locator('main').textContent()) ?? ''), 'ghost hunt banishes a ghost');
+  await shot(page, '12-ghost-hunt');
+  await axe(page, 'ghost hunt playing');
   await page.goto(`${BASE}/nowhere`, { waitUntil: 'networkidle' });
   await shot(page, '07-not-found');
   check(errors.length === 0, `no page errors${errors.length ? `: ${errors.join('; ')}` : ''}`);

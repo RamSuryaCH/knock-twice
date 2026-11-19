@@ -4,11 +4,13 @@ import { useReducedMotion } from './lib/motion';
 import { matchPath, useLocation } from './lib/router';
 import { useSettings } from './lib/settings';
 import FaceToFace from './screens/FaceToFace';
+import GhostHunt from './screens/GhostHunt';
 import Landing from './screens/Landing';
 import NotFound from './screens/NotFound';
 import Pair, { Join } from './screens/Pair';
 import Room from './screens/Room';
 import Settings from './screens/Settings';
+import Telegram from './screens/Telegram';
 import Tour from './screens/Tour';
 import Tutorial from './screens/Tutorial';
 
@@ -21,6 +23,8 @@ function Routes() {
   if (path === '/face') return <FaceToFace />;
   if (path === '/pair' || path === '/join') return <Pair />;
   if (path === '/settings') return <Settings />;
+  if (path === '/telegram') return <Telegram />;
+  if (path === '/hunt') return <GhostHunt />;
   const join = matchPath('/join/:code', path);
   if (join !== null) return <Join code={join.code as string} />;
   const room = matchPath('/room/:code', path);
