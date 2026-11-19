@@ -7,6 +7,7 @@ import { Scheduler, type Playback, type PlaybackEvent } from './Scheduler';
 /**
  * App-wide output engine: one Scheduler shared by every screen, so only one
  * message ever plays at a time, plus a tiny store for the flash overlay.
+ * Incoming messages are queued (`enqueue`) so none is cut off by the next.
  */
 
 let lit = false;
@@ -62,24 +63,43 @@ export interface PlayerView {
 
 const IDLE: PlayerView = { playing: false, keyDown: false, printed: '', tape: '', current: null, text: null };
 
+type PlayOverrides = { channels?: ChannelId[]; wpm?: number };
+
+function subscribePending(listener: () => void): () => void {
+  return getEngine().scheduler.subscribe(listener);
+}
+
+function pendingSnapshot(): number {
+  return engine?.scheduler.pending ?? 0;
+}
+
 export function usePlayer(): {
   view: PlayerView;
-  play: (text: string, overrides?: { channels?: ChannelId[]; wpm?: number }) => Promise<'finished' | 'cancelled'>;
+  /** Play now, interrupting the current message (replays, practice). */
+  play: (text: string, overrides?: PlayOverrides) => Promise<'finished' | 'cancelled'>;
+  /** Play after every message already waiting (incoming messages). */
+  enqueue: (text: string, overrides?: PlayOverrides) => Promise<'finished' | 'cancelled'>;
+  /** Messages waiting behind the one playing. */
+  pending: number;
   stop: () => void;
 } {
   const [view, setView] = useState<PlayerView>(IDLE);
   const current = useRef<Playback | null>(null);
   const mounted = useRef(true);
+  const queued = useRef(false);
+  const pending = useSyncExternalStore(subscribePending, pendingSnapshot, () => 0);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       current.current?.cancel();
+      // Leaving the screen drops whatever this screen queued.
+      if (queued.current) getEngine().scheduler.cancel();
     };
   }, []);
 
-  const play = useCallback((text: string, overrides: { channels?: ChannelId[]; wpm?: number } = {}) => {
+  const prepare = useCallback((overrides: PlayOverrides) => {
     const settings = getSettings();
     const { scheduler, haptics, audio } = getEngine();
     haptics.weight = settings.pulseWeight;
@@ -90,16 +110,34 @@ export function usePlayer(): {
       if (!mounted.current) return;
       setView((v) => reduce(v, e));
     };
-    const playback = scheduler.play(text, { timing, channels: overrides.channels ?? channelsFor(settings), onEvent });
-    current.current = playback;
-    return playback.done;
+    return { scheduler, options: { timing, channels: overrides.channels ?? channelsFor(settings), onEvent } };
   }, []);
+
+  const play = useCallback(
+    (text: string, overrides: PlayOverrides = {}) => {
+      const { scheduler, options } = prepare(overrides);
+      const playback = scheduler.play(text, options);
+      current.current = playback;
+      return playback.done;
+    },
+    [prepare],
+  );
+
+  const enqueue = useCallback(
+    (text: string, overrides: PlayOverrides = {}) => {
+      queued.current = true;
+      // Settings are read when the message is queued; a change applies to the next one.
+      const { scheduler, options } = prepare(overrides);
+      return scheduler.enqueue(text, options);
+    },
+    [prepare],
+  );
 
   const stop = useCallback(() => {
     current.current?.cancel();
   }, []);
 
-  return { view, play, stop };
+  return { view, play, enqueue, pending, stop };
 }
 
 export const IDLE_VIEW = IDLE;

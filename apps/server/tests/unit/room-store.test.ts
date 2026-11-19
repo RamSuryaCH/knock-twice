@@ -100,6 +100,55 @@ describe('MemoryRoomStore', () => {
     expect(resumed.ok && resumed.missed.map((m) => m.message.id)).toEqual(['m3']);
   });
 
+  it('starts a new occupant with an empty history after the seat is left', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    const reader = await s.join(code, 'tapper', undefined, clock.now());
+    if (!reader.ok) throw new Error('join failed');
+    await s.record(code, 'tapper', deliver('private-1'), clock.now());
+    await s.record(code, 'speaker', deliver('reply-1', 'tapper'), clock.now());
+    await s.leave(code, 'tapper', clock.now());
+
+    const stranger = await s.join(code, 'tapper', undefined, clock.now());
+    expect(stranger.ok && stranger.resumed).toBe(false);
+    expect(stranger.ok && stranger.missed).toEqual([]);
+    // Messages sent after the seat was freed are still for whoever sits there next.
+    await s.record(code, 'tapper', deliver('for-next'), clock.now());
+    await s.leave(code, 'tapper', clock.now());
+    await s.record(code, 'tapper', deliver('after-leave'), clock.now());
+    const next = await s.join(code, 'tapper', undefined, clock.now());
+    expect(next.ok && next.missed.map((m) => m.message.id)).toEqual(['after-leave']);
+  });
+
+  it('starts a new occupant with an empty history after the grace period frees the seat', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    await s.join(code, 'tapper', undefined, clock.now());
+    await s.markAway(code, 'tapper', clock.now());
+    await s.record(code, 'tapper', deliver('unread-by-owner'), clock.now());
+    clock.advance(60_001);
+    const stranger = await s.join(code, 'tapper', undefined, clock.now());
+    expect(stranger.ok && stranger.missed).toEqual([]);
+  });
+
+  it('recalls recorded messages by sender and id', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    expect(await s.recall(code, 'speaker', 'm1', clock.now())).toBeNull();
+    await s.record(code, 'tapper', deliver('m1'), clock.now());
+    expect(await s.recall(code, 'speaker', 'm1', clock.now())).toMatchObject({ id: 'm1', text: 'HI' });
+    expect(await s.recall(code, 'tapper', 'm1', clock.now())).toBeNull();
+    for (let i = 0; i < HISTORY_LIMIT; i += 1) await s.record(code, 'tapper', deliver(`x${i}`), clock.now());
+    expect(await s.recall(code, 'speaker', 'm1', clock.now())).toBe('seen');
+    expect(await s.recall('ZZZZZZ', 'speaker', 'm1', clock.now())).toBeNull();
+  });
+
   it('keeps only the last 50 messages and de-duplicates by sender and id', async () => {
     const clock = new ManualClock();
     const s = store(clock);

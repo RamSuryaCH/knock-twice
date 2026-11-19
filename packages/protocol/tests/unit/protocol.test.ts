@@ -151,6 +151,7 @@ describe('server messages', () => {
         at: 5,
       },
       { v: 1, type: 'msg.ack', id: 'm1', at: 6 },
+      { v: 1, type: 'msg.ack', id: 'm1', at: 6, text: 'PLS WAIT' },
       { v: 1, type: 'error', code: 'ROOM_FULL', message: 'room already has two people', reqId: 'r2' },
       { v: 1, type: 'pong', t: 1, serverTime: 2 },
     ];

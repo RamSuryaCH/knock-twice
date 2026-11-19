@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import type { RawData, WebSocket } from 'ws';
 import type { Logger } from '../logger.js';
 import { clientIpFromRequest } from '../security/client-ip.js';
+import type { ProxyTrust } from '../security/client-ip.js';
 import type { RelayHub } from './handler.js';
 
 /**
@@ -16,7 +17,7 @@ export interface WsServerOptions {
   logger: Logger;
   allowedOrigins: string[];
   isProduction: boolean;
-  trustProxy: boolean;
+  trustProxy: ProxyTrust;
   maxConnectionsPerIp: number;
   heartbeatMs?: number;
   path?: string;
@@ -93,6 +94,7 @@ export function attachWebSocket(server: Server, options: WsServerOptions): WsSer
       perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
       alive.set(ws, true);
       const session = options.hub.attach({
+        ip,
         send: (data) => {
           if (ws.readyState === ws.OPEN) ws.send(data);
         },

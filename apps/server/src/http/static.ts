@@ -11,6 +11,9 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
  *   index.html, the service worker and the manifest are always revalidated.
  * - Unknown paths without a file extension get index.html (client routing);
  *   unknown paths with an extension get a 404.
+ * - When the public origin is known, index.html's link-preview image URLs
+ *   (og:image, twitter:image) are made absolute, because most crawlers
+ *   ignore relative ones.
  */
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -62,8 +65,22 @@ function cacheControl(relPath: string): string {
   return 'public, max-age=3600';
 }
 
-export function createStaticSite(rootDir: string | null): StaticSite {
+export interface StaticSiteOptions {
+  /** Public origin such as https://knock.example (no trailing slash). */
+  publicUrl?: string | undefined;
+}
+
+const PREVIEW_IMAGE_META = /(<meta\s+(?:property="og:image"|name="twitter:image")\s+content=")\/(?!\/)/g;
+
+/** Rewrite root-relative og:image and twitter:image URLs to absolute ones. */
+export function absolutizePreviewImages(html: string, publicUrl: string): string {
+  const origin = publicUrl.replace(/\/+$/, '');
+  return html.replace(PREVIEW_IMAGE_META, (_match, head: string) => `${head}${origin}/`);
+}
+
+export function createStaticSite(rootDir: string | null, options: StaticSiteOptions = {}): StaticSite {
   const root = rootDir === null ? null : resolve(rootDir);
+  const publicUrl = options.publicUrl;
   const available = root !== null && existsSync(resolve(root, 'index.html'));
   let realRoot: string | null = null;
 
@@ -75,13 +92,16 @@ export function createStaticSite(rootDir: string | null): StaticSite {
       if (!isInside(realRoot, real)) return null;
       const info = await stat(real);
       if (!info.isFile()) return null;
-      const body = method === 'HEAD' ? null : await readFile(real);
       const type = CONTENT_TYPES[extname(real).toLowerCase()] ?? 'application/octet-stream';
-      return new Response(body, {
+      let bytes: Buffer = await readFile(real);
+      if (publicUrl !== undefined && rel === 'index.html') {
+        bytes = Buffer.from(absolutizePreviewImages(bytes.toString('utf8'), publicUrl), 'utf8');
+      }
+      return new Response(method === 'HEAD' ? null : bytes, {
         status: 200,
         headers: {
           'Content-Type': type,
-          'Content-Length': String(info.size),
+          'Content-Length': String(bytes.length),
           'Cache-Control': cacheControl(rel),
           'Last-Modified': info.mtime.toUTCString(),
         },

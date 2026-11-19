@@ -11,6 +11,7 @@ import {
 import type {
   ClientMessage,
   ErrorCode,
+  MsgAck,
   MsgDeliver,
   MsgText,
   Role,
@@ -39,6 +40,8 @@ import { TokenBucket } from '../security/rate-limit.js';
 export const WS_MAX_FRAME_BYTES = 4096;
 
 export interface Transport {
+  /** Client address, used as the key for the shared model budget. */
+  readonly ip?: string;
   send(data: string): void;
   close(code: number, reason: string): void;
 }
@@ -53,6 +56,12 @@ export interface RelayHubOptions {
   rate?: { capacity: number; refillPerSecond: number };
   /** Rate-limit violations tolerated before the socket is closed. */
   maxViolations?: number;
+  /**
+   * Charge one model call to `key` (the client IP). Resolves false when the
+   * budget is spent; the message is then shortened by the deterministic rules
+   * instead. The app shares this budget with POST /api/compress.
+   */
+  aiBudget?: (key: string) => boolean;
 }
 
 export interface Session {
@@ -65,6 +74,8 @@ export interface Session {
 
 interface SessionState {
   id: string;
+  /** Budget key: the client IP, or the session id when the transport has none. */
+  budgetKey: string;
   transport: Transport;
   bucket: TokenBucket;
   seat: { code: string; role: Role } | null;
@@ -94,6 +105,7 @@ export class RelayHub {
   private readonly maxFrameBytes: number;
   private readonly rate: { capacity: number; refillPerSecond: number };
   private readonly maxViolations: number;
+  private readonly aiBudget: (key: string) => boolean;
   private readonly sessions = new Set<SessionState>();
   private readonly seats = new Map<string, Map<Role, SessionState>>();
 
@@ -105,6 +117,7 @@ export class RelayHub {
     this.maxFrameBytes = options.maxFrameBytes ?? WS_MAX_FRAME_BYTES;
     this.rate = options.rate ?? { capacity: 20, refillPerSecond: 10 };
     this.maxViolations = options.maxViolations ?? 100;
+    this.aiBudget = options.aiBudget ?? (() => true);
   }
 
   get connectionCount(): number {
@@ -112,8 +125,10 @@ export class RelayHub {
   }
 
   attach(transport: Transport): Session {
+    const id = randomUUID();
     const state: SessionState = {
-      id: randomUUID(),
+      id,
+      budgetKey: transport.ip ?? id,
       transport,
       bucket: new TokenBucket(this.rate, this.now),
       seat: null,
@@ -373,15 +388,25 @@ export class RelayHub {
     if (peer !== undefined) this.send(peer, { v: PROTOCOL_VERSION, type: 'peer.joined', role: m.role });
   }
 
-  /** Turn a msg.text into the msg.deliver the other participant receives. */
-  async composeDelivery(m: MsgText, from: Role, to: Role, code: string): Promise<MsgDeliver> {
+  /**
+   * Turn a msg.text into the msg.deliver the other participant receives.
+   * A model call is charged to `budgetKey`; once that budget is spent the
+   * text is shortened by the deterministic rules, which cost nothing.
+   */
+  async composeDelivery(m: MsgText, from: Role, to: Role, code: string, budgetKey?: string): Promise<MsgDeliver> {
     const at = this.now();
     const settings = (await this.store.getSettings(code, to)) ?? DEFAULT_SETTINGS;
     let text = m.text;
     let original: string | undefined;
     // Tapped text is already terse and was keyed by a person: never rewrite it.
     if (m.source !== 'tap' && settings.compression !== 'off') {
-      const { value } = await this.ai.compress(m.text, { mode: settings.compression, qCodes: settings.qCodes });
+      // Only a real model call spends budget; the deterministic engine is free.
+      const useModel = this.ai.active === 'fallback' || budgetKey === undefined || this.aiBudget(budgetKey);
+      const { value } = await this.ai.compress(
+        m.text,
+        { mode: settings.compression, qCodes: settings.qCodes },
+        { useModel },
+      );
       if (value.text.trim() !== '' && value.text !== normalizeText(m.text)) {
         text = value.text;
         original = m.text;
@@ -416,7 +441,17 @@ export class RelayHub {
     if (s.seat === null) return this.error(s, 'NOT_IN_ROOM', 'join a room first', m.reqId);
     const { code, role } = s.seat;
     const to = otherRole(role);
-    const deliver = await this.composeDelivery(m, role, to, code);
+    // De-duplicate before compressing, so a resend (outbox flush after a
+    // reconnect, or a client replaying ids) never costs a second model call.
+    const known = await this.store.recall(code, role, m.id, this.now());
+    if (known !== null) {
+      this.send(s, ack(m.id, this.now(), known === 'seen' ? undefined : known.text, m.reqId));
+      return;
+    }
+    if ((await this.store.getRoom(code)) === null) {
+      return this.error(s, 'ROOM_NOT_FOUND', 'your room is no longer available', m.reqId);
+    }
+    const deliver = await this.composeDelivery(m, role, to, code, s.budgetKey);
     const recorded = await this.store.record(code, to, deliver, this.now());
     if (!recorded.ok) return this.error(s, 'ROOM_NOT_FOUND', 'your room is no longer available', m.reqId);
 
@@ -427,7 +462,8 @@ export class RelayHub {
         await this.store.markDelivered(code, to, recorded.stored.seq);
       }
     }
-    this.send(s, withReq({ v: PROTOCOL_VERSION, type: 'msg.ack', id: m.id, at: this.now() }, m.reqId));
+    // The ack carries the delivered form so the sender sees what is felt.
+    this.send(s, ack(m.id, this.now(), deliver.text, m.reqId));
   }
 
   private async closed(s: SessionState): Promise<void> {
@@ -437,6 +473,14 @@ export class RelayHub {
     await s.queue.catch(() => undefined);
     await this.leaveSeat(s, false);
   }
+}
+
+function ack(id: string, at: number, text: string | undefined, reqId: string | undefined): ServerMessage {
+  const frame: MsgAck =
+    text === undefined
+      ? { v: PROTOCOL_VERSION, type: 'msg.ack', id, at }
+      : { v: PROTOCOL_VERSION, type: 'msg.ack', id, at, text };
+  return withReq(frame, reqId);
 }
 
 function withReq<T extends ServerMessage>(message: T, reqId: string | undefined): T {

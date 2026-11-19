@@ -38,8 +38,9 @@ app learns that rhythm, decodes the taps, shows the reply and speaks it aloud.
 - **Reader shortcuts**: one code each for YES, NO, HELP, WATER, LOVE, PAIN,
   REPEAT. Long hold sends. Eight dots erase. Swipe right accepts a predicted word.
 - **AI telegram compression** with Amazon Bedrock (Nova Micro), validated and
-  backed by a deterministic on-device fallback, so the reader never waits on a
-  model.
+  backed by a deterministic fallback. A model call is capped at 2.5 seconds and
+  rejected if it drops a NOT or a number, so a slow or wrong model costs at most
+  a short delay, never a wrong message.
 - **Four modes**: a 60 second tour for judges, a five lesson tutorial, face to
   face on one phone, and two phones paired by room code or QR.
 - **Offline first, no accounts, no tracking.** Hindi and English speech input.
@@ -89,10 +90,10 @@ gzip.
 
 ## Accomplishments that I'm proud of
 
-- 250 tests, 30 of them property-based, all green in under 2 seconds.
+- 271 tests, 30 of them property-based, all green in under 2 seconds.
 - Zero axe-core violations on every route in both themes.
 - A real two-device conversation that survives a dropped connection and
-  replays missed messages.
+  replays missed messages, queued so the reader feels every one in order.
 - A demo that works on a laptop with no phone and no backend.
 
 ## What I learned

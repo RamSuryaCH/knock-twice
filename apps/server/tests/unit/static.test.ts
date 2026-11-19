@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createStaticSite, isInside } from '../../src/http/static.js';
+import { absolutizePreviewImages, createStaticSite, isInside } from '../../src/http/static.js';
 
 let dir: string;
 let outside: string;
@@ -12,7 +12,11 @@ beforeAll(() => {
   outside = mkdtempSync(join(tmpdir(), 'kt-secret-'));
   writeFileSync(join(outside, 'secret.txt'), 'top secret');
   mkdirSync(join(dir, 'assets'));
-  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Knock Twice</title>');
+  writeFileSync(
+    join(dir, 'index.html'),
+    '<!doctype html><title>Knock Twice</title><meta property="og:image" content="/og-image.png" />' +
+      '<meta name="twitter:image" content="/og-image.png" />',
+  );
   writeFileSync(join(dir, 'assets', 'app-3f9a.js'), 'console.log(1)');
   writeFileSync(join(dir, 'manifest.webmanifest'), '{}');
   writeFileSync(join(dir, 'favicon.svg'), '<svg/>');
@@ -74,6 +78,22 @@ describe('static site', () => {
     expect(missing.available).toBe(false);
     expect(await missing.serve('/', 'GET')).toBeNull();
     expect(createStaticSite(null).available).toBe(false);
+  });
+
+  it('makes link-preview image URLs absolute when the public URL is known', async () => {
+    const plain = await (await createStaticSite(dir).serve('/', 'GET'))?.text();
+    expect(plain).toContain('content="/og-image.png"');
+    const site = createStaticSite(dir, { publicUrl: 'https://knock.example' });
+    for (const path of ['/', '/room/K7WX2B']) {
+      const res = await site.serve(path, 'GET');
+      const body = (await res?.text()) ?? '';
+      expect(body).toContain('<meta property="og:image" content="https://knock.example/og-image.png" />');
+      expect(body).toContain('<meta name="twitter:image" content="https://knock.example/og-image.png" />');
+      expect(res?.headers.get('content-length')).toBe(String(Buffer.byteLength(body)));
+    }
+    expect(absolutizePreviewImages('<meta property="og:image" content="//cdn.example/x.png" />', 'https://a.example')).toBe(
+      '<meta property="og:image" content="//cdn.example/x.png" />',
+    );
   });
 
   it('isInside rejects escapes', () => {

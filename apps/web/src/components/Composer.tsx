@@ -13,6 +13,18 @@ export interface ComposerSend {
   source: 'speech' | 'typed' | 'phrase';
 }
 
+/**
+ * How the relay will shorten messages for the reader. In a paired room the
+ * reader's shared settings decide (the relay compresses with them), so the
+ * preview must use them too, or the speaker reviews something the reader
+ * never feels.
+ */
+export interface DeliveryStyle {
+  compression: 'off' | 'standard' | 'telegraphese';
+  qCodes: boolean;
+  wpm: number;
+}
+
 const LANG_NAMES: Record<(typeof SPEECH_LANGS)[number], string> = {
   'en-IN': 'English (India)',
   'en-US': 'English (US)',
@@ -28,13 +40,17 @@ export default function Composer({
   disabled = false,
   busy = false,
   sendLabel = 'Send as touch',
+  delivery,
 }: {
   onSend: (message: ComposerSend) => void;
   disabled?: boolean;
   busy?: boolean;
   sendLabel?: string;
+  /** Set in a paired room: the reader's delivery settings, which the relay applies. */
+  delivery?: DeliveryStyle | undefined;
 }) {
   const settings = useSettings();
+  const style: DeliveryStyle = delivery ?? { compression: settings.compression, qCodes: settings.qCodes, wpm: settings.wpm };
   const [text, setText] = useState('');
   const [source, setSource] = useState<ComposerSend['source']>('typed');
   const [listening, setListening] = useState(false);
@@ -48,7 +64,7 @@ export default function Composer({
   useEffect(() => setSpeechOk(speechInputSupported()), []);
   useEffect(() => () => stopRef.current?.(), []);
 
-  const compressing = settings.compression !== 'off';
+  const compressing = style.compression !== 'off';
   useEffect(() => {
     const trimmed = text.trim();
     if (!compressing || trimmed === '') {
@@ -58,9 +74,9 @@ export default function Composer({
     let cancelled = false;
     const handle = setTimeout(() => {
       void compressForMorse(trimmed, {
-        mode: settings.compression === 'telegraphese' ? 'telegraphese' : 'standard',
-        qCodes: settings.qCodes,
-        wpm: Math.max(5, Math.min(40, settings.wpm)),
+        mode: style.compression === 'telegraphese' ? 'telegraphese' : 'standard',
+        qCodes: style.qCodes,
+        wpm: Math.max(5, Math.min(40, style.wpm)),
       }).then((r) => {
         if (!cancelled) setPreview(r);
       });
@@ -69,9 +85,9 @@ export default function Composer({
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [text, compressing, settings.compression, settings.qCodes, settings.wpm]);
+  }, [text, compressing, style.compression, style.qCodes, style.wpm]);
 
-  const timing = timingFor(settings);
+  const timing = delivery === undefined ? timingFor(settings) : { wpm: delivery.wpm };
   const trimmed = text.trim();
   const keyed = compressing && preview !== null && preview.original !== '' ? preview.text : trimmed;
   let estimate = 0;
@@ -170,7 +186,7 @@ export default function Composer({
           {listening ? 'Listening. Speak now.' : 'Enter sends. Shift and Enter adds a line.'}{' '}
           {trimmed !== '' && (
             <span className="estimate">
-              Takes about <strong>{formatDuration(estimate)}</strong> to feel at {settings.wpm} WPM
+              Takes about <strong>{formatDuration(estimate)}</strong> to feel at {style.wpm} WPM
               {compressing && preview !== null && preview.savedChars > 0 && <> (saves {formatDuration(Math.max(0, originalEstimate - estimate))})</>}.
             </span>
           )}
@@ -184,7 +200,7 @@ export default function Composer({
 
       {compressing && preview !== null && preview.text !== preview.original && trimmed !== '' && (
         <div className="compress-preview" aria-live="polite">
-          <span className="eyebrow">Sent as telegram</span>
+          <span className="eyebrow">{delivery === undefined ? 'Sent as telegram' : "Felt as (the reader's telegram style)"}</span>
           <span className="compress-text">{preview.text}</span>
           <span className="compress-by">{preview.provider === 'bedrock' ? 'Shortened by Amazon Bedrock' : preview.provider === 'device' ? 'Shortened on this device' : 'Shortened by the relay'}</span>
         </div>
@@ -209,17 +225,23 @@ export default function Composer({
               </select>
             </label>
           )}
-          <label className="switch" htmlFor={ids.compress}>
-            <input
-              id={ids.compress}
-              type="checkbox"
-              role="switch"
-              checked={compressing}
-              onChange={(e) => updateSettings({ compression: e.target.checked ? 'standard' : 'off' })}
-            />
-            <span className="switch-track" aria-hidden="true" />
-            <span>Compress for Morse</span>
-          </label>
+          {delivery === undefined ? (
+            <label className="switch" htmlFor={ids.compress}>
+              <input
+                id={ids.compress}
+                type="checkbox"
+                role="switch"
+                checked={compressing}
+                onChange={(e) => updateSettings({ compression: e.target.checked ? 'standard' : 'off' })}
+              />
+              <span className="switch-track" aria-hidden="true" />
+              <span>Compress for Morse</span>
+            </label>
+          ) : (
+            <span className="muted small">
+              {compressing ? `The reader gets telegram style (${style.compression}).` : 'The reader gets every word.'}
+            </span>
+          )}
         </div>
         <button type="submit" className="btn btn-primary" disabled={disabled || trimmed === '' || busy}>
           {busy ? 'Keying...' : sendLabel}

@@ -13,7 +13,8 @@ describe('loadConfig', () => {
     expect(c.rooms.ttlMs).toBe(60 * 60_000);
     expect(c.rooms.maxRooms).toBe(1000);
     expect(c.allowedOrigins).toEqual([]);
-    expect(c.trustProxy).toBe(false);
+    expect(c.trustProxy).toEqual({ mode: 'none', hops: 1 });
+    expect(c.publicUrl).toBeUndefined();
     expect(c.secrets.bedrock.kind).toBe('none');
     expect(c.logLevel).toBe('info');
   });
@@ -34,9 +35,29 @@ describe('loadConfig', () => {
     expect(c.ai.provider).toBe('bedrock');
     expect(c.rooms.ttlMs).toBe(300_000);
     expect(c.rooms.maxRooms).toBe(3);
-    expect(c.trustProxy).toBe(true);
+    expect(c.trustProxy).toEqual({ mode: 'xff', hops: 1 });
     expect(c.allowedOrigins).toEqual(['https://knock.example', 'http://localhost:5173']);
     expect(c.logLevel).toBe('warn');
+  });
+
+  it('parses proxy trust modes and hop counts', () => {
+    expect(loadConfig({ TRUST_PROXY: 'fly' }).trustProxy).toEqual({ mode: 'fly', hops: 1 });
+    expect(loadConfig({ TRUST_PROXY: 'xff', TRUST_PROXY_HOPS: '2' }).trustProxy).toEqual({ mode: 'xff', hops: 2 });
+    expect(loadConfig({ TRUST_PROXY: 'none' }).trustProxy.mode).toBe('none');
+    expect(loadConfig({ TRUST_PROXY: 'false' }).trustProxy.mode).toBe('none');
+    expect(() => loadConfig({ TRUST_PROXY: 'render' })).toThrow(ConfigError);
+    expect(() => loadConfig({ TRUST_PROXY_HOPS: '0' })).toThrow(ConfigError);
+  });
+
+  it('derives the public URL from PUBLIC_URL, then Render, then Fly', () => {
+    expect(
+      loadConfig({ PUBLIC_URL: 'https://knock.example', RENDER_EXTERNAL_URL: 'https://kt.onrender.com' }).publicUrl,
+    ).toBe('https://knock.example');
+    expect(loadConfig({ RENDER_EXTERNAL_URL: 'https://kt.onrender.com', FLY_APP_NAME: 'kt' }).publicUrl).toBe(
+      'https://kt.onrender.com',
+    );
+    expect(loadConfig({ FLY_APP_NAME: 'knock-twice' }).publicUrl).toBe('https://knock-twice.fly.dev');
+    expect(() => loadConfig({ PUBLIC_URL: 'https://knock.example/app' })).toThrow(ConfigError);
   });
 
   it('prefers a Bedrock API key over access keys', () => {

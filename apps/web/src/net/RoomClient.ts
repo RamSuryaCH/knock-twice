@@ -339,10 +339,19 @@ export class RoomClient {
         this.options.onMessage?.(thread);
         break;
       }
-      case 'msg.ack':
+      case 'msg.ack': {
         this.outbox = this.outbox.filter((m) => !(m.type === 'msg.text' && m.id === message.id));
-        this.update({ messages: this.snapshot.messages.map((m) => (m.id === message.id ? { ...m, acked: true } : m)) });
+        const delivered = message.text;
+        this.update({
+          messages: this.snapshot.messages.map((m) => {
+            if (m.id !== message.id) return m;
+            // Show what the reader actually feels; keep our wording as the original.
+            if (delivered === undefined || delivered === m.text) return { ...m, acked: true };
+            return { ...m, acked: true, text: delivered, original: m.original ?? m.text };
+          }),
+        });
         break;
+      }
       case 'error':
         if (TERMINAL_ERRORS.has(message.code) || (message.code === 'ROLE_TAKEN' && this.snapshot.status !== 'joined')) {
           this.clearToken();

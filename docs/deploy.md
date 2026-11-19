@@ -44,8 +44,28 @@ and checks `/api/health` every 30 seconds.
 
 ```bash
 docker build -t knock-twice .
-docker run -d -p 8787:8787 -e NODE_ENV=production -e TRUST_PROXY=true knock-twice
+docker run -d -p 8787:8787 -e NODE_ENV=production knock-twice
 ```
+
+Behind your own reverse proxy (nginx, Caddy) that appends to
+`X-Forwarded-For`, add `-e TRUST_PROXY=xff`, plus `TRUST_PROXY_HOPS` when more
+than one proxy appends. Set `PUBLIC_URL=https://your.host` so link previews get
+an absolute image URL.
+
+### Client IPs and proxies
+
+The rate limits and the per-IP socket cap are keyed by client IP, so the server
+believes exactly one proxy header, chosen per platform:
+
+| Platform | `TRUST_PROXY` | Header trusted |
+|----------|---------------|----------------|
+| Fly.io | `fly` | `Fly-Client-IP` (overwritten by Fly's edge) |
+| Render, Railway, nginx | `xff` | `X-Forwarded-For`, the entry `TRUST_PROXY_HOPS` places from the right |
+| Direct or plain Docker | `none` | none, the socket address |
+
+Entries further left in `X-Forwarded-For` were written by the client and are
+never used. If every request ends up keyed to one proxy address, raise
+`TRUST_PROXY_HOPS` by one.
 
 Put it behind HTTPS. Browsers need a secure context for speech recognition,
 wake lock and the service worker.

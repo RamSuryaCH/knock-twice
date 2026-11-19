@@ -60,16 +60,89 @@ export function truncateAtWord(text: string, max: number): string {
   return space > max / 2 ? cut.slice(0, space) : cut;
 }
 
+/** Words that flip the meaning of a sentence when dropped. */
+const NEGATION_WORDS: ReadonlySet<string> = new Set([
+  'NOT',
+  'NO',
+  'NEVER',
+  'NONE',
+  'NOTHING',
+  'NOBODY',
+  'NOWHERE',
+  'NOR',
+  'NEITHER',
+  'NEG',
+  'CANNOT',
+  // Contractions as people type them without the apostrophe.
+  'DONT',
+  'CANT',
+  'WONT',
+  'ISNT',
+  'ARENT',
+  'WASNT',
+  'WERENT',
+  'DIDNT',
+  'DOESNT',
+  'HASNT',
+  'HAVENT',
+  'HADNT',
+  'SHOULDNT',
+  'WOULDNT',
+  'COULDNT',
+  'MUSTNT',
+  'NEEDNT',
+  'AINT',
+  'SHANT',
+]);
+
+function words(normalized: string): string[] {
+  return normalized.split(/[^A-Z0-9']+/).filter((w) => w !== '');
+}
+
+/** Number of negations: the words above plus any contraction ending in N'T. */
+export function countNegations(normalized: string): number {
+  let n = 0;
+  for (const w of words(normalized)) {
+    if (NEGATION_WORDS.has(w) || w.endsWith("N'T")) n += 1;
+  }
+  return n;
+}
+
+/** Digit runs in order of appearance ("ROOM 12 AT 3" gives ["12", "3"]). */
+export function digitRuns(normalized: string): string[] {
+  return normalized.match(/\d+/g) ?? [];
+}
+
+/**
+ * True when every digit run of the original appears in the output, counted
+ * with multiplicity, so "12" can neither vanish nor turn into "1".
+ */
+function keepsNumbers(original: string, output: string): boolean {
+  const available = new Map<string, number>();
+  for (const run of digitRuns(output)) available.set(run, (available.get(run) ?? 0) + 1);
+  for (const run of digitRuns(original)) {
+    const left = available.get(run) ?? 0;
+    if (left === 0) return false;
+    available.set(run, left - 1);
+  }
+  return true;
+}
+
 /**
  * Accept a model's compression only when it is a real improvement that is
- * safe to deliver: non-blank, fully encodable in Morse, and not longer than
- * the deterministic baseline's input.
+ * safe to deliver: non-blank, fully encodable in Morse, not longer than the
+ * deterministic baseline's input, and with its meaning intact. A dropped
+ * NOT or a changed number is the worst failure for a reader who cannot ask
+ * again, so the output must keep at least as many negations as the input
+ * and every number the input contains.
  */
 export function validateCompression(output: CompressOutput, originalNormalized: string): CompressOutput | null {
   const normalized = normalizeTextDetailed(output.text);
   if (normalized.text.trim() === '') return null;
   if (normalized.dropped.length > 0) return null;
   if (normalized.text.length > originalNormalized.length) return null;
+  if (countNegations(normalized.text) < countNegations(originalNormalized)) return null;
+  if (!keepsNumbers(originalNormalized, normalized.text)) return null;
   return { text: normalized.text, applied: output.applied.slice(0, 20).map((a) => a.slice(0, 100)) };
 }
 
@@ -169,12 +242,23 @@ export class ResilientProvider {
     }
   }
 
-  async compress(text: string, options: CompressOptions): Promise<Resolved<CompressOutput>> {
+  /**
+   * Shorten text. `useModel: false` skips the primary provider (the caller's
+   * model budget is spent) and answers from the deterministic rules.
+   */
+  async compress(
+    text: string,
+    options: CompressOptions,
+    call: { useModel?: boolean } = {},
+  ): Promise<Resolved<CompressOutput>> {
     const input = truncateAtWord(text, MAX_AI_INPUT);
     const baseline = normalizeTextDetailed(input).text;
-    const ai = await this.attempt('compress', async (p, signal) =>
-      validateCompression(await p.compress(input, options, signal), baseline),
-    );
+    const ai =
+      call.useModel === false
+        ? null
+        : await this.attempt('compress', async (p, signal) =>
+            validateCompression(await p.compress(input, options, signal), baseline),
+          );
     if (ai !== null) return ai;
     const value = await this.fallback.compress(input, options, new AbortController().signal);
     return { value, provider: this.fallback.name };

@@ -3,6 +3,7 @@ import { BedrockProvider, escapeForPrompt } from '../../src/ai/BedrockProvider.j
 import { FallbackProvider } from '../../src/ai/FallbackProvider.js';
 import {
   ResilientProvider,
+  countNegations,
   truncateAtWord,
   validateCompression,
   validatePrediction,
@@ -52,6 +53,25 @@ describe('validation of model output', () => {
     expect(validateCompression({ text: '   ', applied: [] }, 'HELLO')).toBeNull();
     expect(validateCompression({ text: 'HI \u{1F47B}', applied: [] }, 'HELLO THERE')).toBeNull();
     expect(validateCompression({ text: 'hi', applied: ['x'] }, 'HELLO')).toEqual({ text: 'HI', applied: ['x'] });
+  });
+
+  it('rejects a compression that drops a negation', () => {
+    expect(validateCompression({ text: 'I M OK', applied: [] }, 'I AM NOT OK')).toBeNull();
+    expect(validateCompression({ text: 'DO TOUCH', applied: [] }, "DON'T TOUCH THAT")).toBeNull();
+    expect(validateCompression({ text: 'CAN COME', applied: [] }, 'I CANT COME TODAY')).toBeNull();
+    expect(validateCompression({ text: 'NOT OK', applied: [] }, 'I AM NOT OK')).toEqual({ text: 'NOT OK', applied: [] });
+    expect(validateCompression({ text: 'DONT TOUCH', applied: [] }, "PLEASE DON'T TOUCH")).not.toBeNull();
+  });
+
+  it('rejects a compression that drops or changes a number', () => {
+    expect(validateCompression({ text: 'ROOM 1', applied: [] }, 'GO TO ROOM 12 NOW')).toBeNull();
+    expect(validateCompression({ text: 'MEET AT 3', applied: [] }, 'MEET AT 3 IN ROOM 3')).toBeNull();
+    expect(validateCompression({ text: 'ROOM 12 AT 3', applied: [] }, 'GO TO ROOM 12 AT 3 PM')).not.toBeNull();
+  });
+
+  it('counts negations without matching ordinary words', () => {
+    expect(countNegations("I CAN'T AND WON'T, NO")).toBe(3);
+    expect(countNegations('I WANT TO PAINT THE TENT')).toBe(0);
   });
 
   it('keeps only predictions that start with the prefix, deduplicated and capped', () => {
@@ -107,6 +127,26 @@ describe('ResilientProvider', () => {
     const verbose = fakeProvider({ compress: async () => ({ text: 'THIS IS FAR LONGER THAN THE INPUT', applied: [] }) });
     const r2 = new ResilientProvider(verbose, fallback, { timeoutMs: 500 }, silentLogger);
     expect((await r2.compress('please come', opts)).provider).toBe('fallback');
+  });
+
+  it('skips the model when the caller has no budget left', async () => {
+    const compress = vi.fn(async () => ({ text: 'PLS COME', applied: [] }));
+    const r = new ResilientProvider(fakeProvider({ compress }), fallback, { timeoutMs: 500 }, silentLogger);
+    const out = await r.compress('could you please come', opts, { useModel: false });
+    expect(out.provider).toBe('fallback');
+    expect(compress).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the rules when the model drops a NOT', async () => {
+    const r = new ResilientProvider(
+      fakeProvider({ compress: async () => ({ text: 'I M OK', applied: [] }) }),
+      fallback,
+      { timeoutMs: 500 },
+      silentLogger,
+    );
+    const out = await r.compress('I am not ok', opts);
+    expect(out.provider).toBe('fallback');
+    expect(out.value.text).toContain('NOT');
   });
 
   it('opens the circuit after repeated failures and retries after the cooldown', async () => {

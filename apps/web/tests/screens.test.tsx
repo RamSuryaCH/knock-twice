@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { matchPath, setServerLocation } from '../src/lib/router';
 import { DEFAULT_APP_SETTINGS, parseSettings, protocolSettings, timingFor } from '../src/lib/settings';
+import { readerDelivery } from '../src/screens/Room';
 import { SettingsPatchSchema } from '@knock-twice/protocol';
 
 function render(path: string): string {
@@ -86,5 +87,15 @@ describe('router and settings', () => {
     expect(SettingsPatchSchema.safeParse(patch).success).toBe(true);
     expect(patch.farnsworthWpm).toBe(10);
     expect(timingFor({ wpm: 12, farnsworth: true, farnsworthWpm: 15 })).toEqual({ wpm: 12 });
+  });
+
+  it("previews with the reader's delivery settings, which the relay applies", () => {
+    expect(readerDelivery(null)).toEqual({ compression: 'standard', qCodes: false, wpm: 12 });
+    expect(readerDelivery({ compression: 'telegraphese', qCodes: true, wpm: 8 })).toEqual({
+      compression: 'telegraphese',
+      qCodes: true,
+      wpm: 8,
+    });
+    expect(readerDelivery({ compression: 'off' }).compression).toBe('off');
   });
 });

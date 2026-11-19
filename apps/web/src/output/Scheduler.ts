@@ -51,12 +51,35 @@ function rank(event: PlaybackEvent): number {
   return 2;
 }
 
+/** Silence between two queued messages, so the reader feels where one ends. */
+export const QUEUE_GAP_MS = 1500;
+
+interface QueuedMessage {
+  text: string;
+  options: PlayOptions;
+  resolve: (reason: 'finished' | 'cancelled') => void;
+}
+
 /**
  * Plays one message at a time across the selected output channels and drives
- * the visuals from a single clock. Starting a new message cancels the old one.
+ * the visuals from a single clock.
+ *
+ * Two ways in:
+ *  - `enqueue` is for incoming messages. They play in arrival order with a
+ *    short silence between them, so a burst (several messages, or the missed
+ *    messages replayed on join) is felt in full rather than each one cutting
+ *    off the last. For a deafblind reader vibration is the only channel, so a
+ *    cancelled message is a lost message.
+ *  - `play` is for something the person asked for right now (a replay, the
+ *    tutorial). It interrupts what is playing; an interrupted queued message
+ *    goes back to the front of the queue and plays again in full afterwards.
  */
 export class Scheduler {
   private active: { cancel: () => void } | null = null;
+  private readonly queue: QueuedMessage[] = [];
+  private gapTimer: unknown = null;
+  private preempting = false;
+  private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly clock: Clock,
@@ -67,12 +90,75 @@ export class Scheduler {
     return this.active !== null;
   }
 
+  /** Messages waiting behind the one playing. */
+  get pending(): number {
+    return this.queue.length;
+  }
+
+  /** Notified whenever `pending` or `playing` changes. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   supported(): ChannelId[] {
     return this.channels.filter((c) => c.supported()).map((c) => c.id);
   }
 
+  /** Play now, interrupting whatever is playing (see the class comment). */
   play(text: string, options: PlayOptions): Playback {
-    this.cancel();
+    this.preempting = true;
+    try {
+      this.active?.cancel();
+    } finally {
+      this.preempting = false;
+    }
+    return this.start(text, options, null);
+  }
+
+  /** Play after everything already queued. Resolves when this message ends. */
+  enqueue(text: string, options: PlayOptions): Promise<'finished' | 'cancelled'> {
+    return new Promise((resolve) => {
+      this.queue.push({ text, options, resolve });
+      this.notify();
+      if (this.gapTimer === null) this.pumpQueue();
+    });
+  }
+
+  /** Stop everything: the message playing and every queued one. */
+  cancel(): void {
+    if (this.gapTimer !== null) this.clock.clearTimeout(this.gapTimer);
+    this.gapTimer = null;
+    const dropped = this.queue.splice(0);
+    for (const q of dropped) q.resolve('cancelled');
+    this.active?.cancel();
+    this.active = null;
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const l of this.listeners) l();
+  }
+
+  private pumpQueue(): void {
+    if (this.active !== null) return;
+    const item = this.queue.shift();
+    if (item === undefined) return;
+    this.start(item.text, item.options, item);
+  }
+
+  private scheduleNext(): void {
+    if (this.queue.length === 0) return;
+    if (this.gapTimer !== null) this.clock.clearTimeout(this.gapTimer);
+    this.gapTimer = this.clock.setTimeout(() => {
+      this.gapTimer = null;
+      this.pumpQueue();
+    }, QUEUE_GAP_MS);
+  }
+
+  private start(text: string, options: PlayOptions, queued: QueuedMessage | null): Playback {
     const plan = planPlayback(text, options.timing);
     const selected = this.channels.filter((c) => options.channels.includes(c.id) && c.supported());
     const cues = cueSheet(plan);
@@ -96,6 +182,13 @@ export class Scheduler {
       if (this.active === handle) this.active = null;
       emit({ type: 'end', reason });
       resolveDone(reason);
+      if (queued !== null) {
+        // Interrupted by a replay: feel it again, from the start, afterwards.
+        if (reason === 'cancelled' && this.preempting) this.queue.unshift(queued);
+        else queued.resolve(reason);
+      }
+      this.notify();
+      this.scheduleNext();
     };
 
     const pump = (): void => {
@@ -116,15 +209,11 @@ export class Scheduler {
 
     const handle = { cancel: () => finish('cancelled') };
     this.active = handle;
+    this.notify();
     emit({ type: 'start', plan });
     for (const c of selected) c.start(plan);
     pump();
 
     return { plan, done, cancel: handle.cancel };
-  }
-
-  cancel(): void {
-    this.active?.cancel();
-    this.active = null;
   }
 }

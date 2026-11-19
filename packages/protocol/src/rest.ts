@@ -5,8 +5,6 @@ import {
   MAX_TEXT_LENGTH,
   MessageTextSchema,
   MorseStringSchema,
-  RoomCodeSchema,
-  TimestampSchema,
   WpmSchema,
 } from './common.js';
 
@@ -47,15 +45,6 @@ export const PredictResponseSchema = z.strictObject({
   phrases: z.array(z.string().max(MAX_TEXT_LENGTH)).max(20),
 });
 
-/**
- * POST /api/rooms: reserve a room before anyone connects (for QR pairing).
- * The body is empty; both participants then join over the WebSocket.
- */
-export const CreateRoomResponseSchema = z.strictObject({
-  code: RoomCodeSchema,
-  expiresAt: TimestampSchema,
-});
-
 /** GET /api/health */
 export const HealthResponseSchema = z.strictObject({
   status: z.literal('ok'),
@@ -84,14 +73,12 @@ export function dataEnvelope<T extends z.ZodType>(schema: T): z.ZodObject<{ data
 export const CompressEnvelopeSchema = dataEnvelope(CompressResponseSchema);
 export const PredictEnvelopeSchema = dataEnvelope(PredictResponseSchema);
 export const HealthEnvelopeSchema = dataEnvelope(HealthResponseSchema);
-export const CreateRoomEnvelopeSchema = dataEnvelope(CreateRoomResponseSchema);
 
 export type CompressRequest = z.infer<typeof CompressRequestSchema>;
 export type CompressResponse = z.infer<typeof CompressResponseSchema>;
 export type PredictRequest = z.infer<typeof PredictRequestSchema>;
 export type PredictResponse = z.infer<typeof PredictResponseSchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
-export type CreateRoomResponse = z.infer<typeof CreateRoomResponseSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 export type ApiErrorBody = z.infer<typeof ApiErrorBodySchema>;
 export interface ApiSuccess<T> {

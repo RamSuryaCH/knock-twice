@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Composer, { type ComposerSend } from '../components/Composer';
 import Layout from '../components/Layout';
 import Thread, { type ThreadItem } from '../components/Thread';
@@ -6,6 +6,7 @@ import { speak } from '../input/SpeechInput';
 import TapPad from '../input/TapPad';
 import { useTap } from '../input/useTap';
 import { getSettings, useSettings } from '../lib/settings';
+import { useWakeLock } from '../lib/wake-lock';
 import { usePlayer } from '../output/player';
 import TelegraphKey from '../visuals/TelegraphKey';
 import TelegramTape from '../visuals/TelegramTape';
@@ -28,19 +29,7 @@ export default function FaceToFace() {
   });
 
   // Keep the screen awake while two people are talking.
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
-    nav.wakeLock
-      ?.request('screen')
-      .then((l) => {
-        lock = l;
-      })
-      .catch(() => undefined);
-    return () => {
-      void lock?.release();
-    };
-  }, []);
+  useWakeLock();
 
   const onSend = (m: ComposerSend): void => {
     setItems((list) => [

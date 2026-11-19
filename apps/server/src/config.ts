@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ProxyTrust, TrustProxyMode } from './security/client-ip.js';
 
 /**
  * Server configuration, parsed once from the environment with zod.
@@ -9,11 +10,6 @@ import { z } from 'zod';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
-
-const booleanFromEnv = z
-  .enum(['true', 'false', '1', '0', 'yes', 'no', ''])
-  .optional()
-  .transform((v) => v === 'true' || v === '1' || v === 'yes');
 
 function intFromEnv(def: number, min: number, max: number): z.ZodType<number> {
   return z
@@ -29,6 +25,19 @@ function intFromEnv(def: number, min: number, max: number): z.ZodType<number> {
     })
     .pipe(z.number().int().min(min).max(max));
 }
+
+/**
+ * Which proxy header to trust for the client IP. `true` keeps working and
+ * means `xff` (rightmost X-Forwarded-For hop); `fly` trusts only Fly-Client-IP.
+ */
+const trustProxyFromEnv = z
+  .enum(['true', 'false', '1', '0', 'yes', 'no', 'none', 'xff', 'fly', ''])
+  .optional()
+  .transform((v): TrustProxyMode => {
+    if (v === 'fly') return 'fly';
+    if (v === 'true' || v === '1' || v === 'yes' || v === 'xff') return 'xff';
+    return 'none';
+  });
 
 const optionalString = z
   .string()
@@ -81,7 +90,16 @@ const EnvSchema = z.object({
     .transform((v) => v ?? 'amazon.nova-micro-v1:0')
     .pipe(z.string().regex(/^[A-Za-z0-9._:/-]{3,200}$/, { message: 'contains unsupported characters' })),
   ALLOWED_ORIGINS: originList,
-  TRUST_PROXY: booleanFromEnv,
+  TRUST_PROXY: trustProxyFromEnv,
+  TRUST_PROXY_HOPS: intFromEnv(1, 1, 10),
+  PUBLIC_URL: originList,
+  RENDER_EXTERNAL_URL: originList,
+  FLY_APP_NAME: optionalString.pipe(
+    z
+      .string()
+      .regex(/^[a-z0-9-]{1,63}$/, { message: 'must be a Fly app name' })
+      .optional(),
+  ),
   ROOM_TTL_MINUTES: intFromEnv(60, 1, 1440),
   MAX_ROOMS: intFromEnv(1000, 1, 100000),
   MAX_CONNECTIONS_PER_IP: intFromEnv(20, 1, 1000),
@@ -116,7 +134,12 @@ export interface ServerConfig {
     modelId: string;
   };
   allowedOrigins: string[];
-  trustProxy: boolean;
+  trustProxy: ProxyTrust;
+  /**
+   * Public origin of the deployment (for absolute link-preview URLs). From
+   * PUBLIC_URL, else Render's RENDER_EXTERNAL_URL, else the Fly app name.
+   */
+  publicUrl: string | undefined;
   rooms: {
     ttlMs: number;
     maxRooms: number;
@@ -178,7 +201,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       modelId: e.BEDROCK_MODEL_ID,
     },
     allowedOrigins: e.ALLOWED_ORIGINS,
-    trustProxy: e.TRUST_PROXY,
+    trustProxy: { mode: e.TRUST_PROXY, hops: e.TRUST_PROXY_HOPS },
+    publicUrl:
+      e.PUBLIC_URL[0] ??
+      e.RENDER_EXTERNAL_URL[0] ??
+      (e.FLY_APP_NAME === undefined ? undefined : `https://${e.FLY_APP_NAME}.fly.dev`),
     rooms: {
       ttlMs: e.ROOM_TTL_MINUTES * 60_000,
       maxRooms: e.MAX_ROOMS,
@@ -202,7 +229,9 @@ export function describeConfig(config: ServerConfig): Record<string, unknown> {
     bedrockModelId: config.ai.modelId,
     bedrockAuth: config.secrets.bedrock.kind,
     allowedOrigins: config.allowedOrigins,
-    trustProxy: config.trustProxy,
+    trustProxy: config.trustProxy.mode,
+    trustProxyHops: config.trustProxy.hops,
+    publicUrl: config.publicUrl,
     roomTtlMinutes: config.rooms.ttlMs / 60_000,
     maxRooms: config.rooms.maxRooms,
     maxConnectionsPerIp: config.maxConnectionsPerIp,

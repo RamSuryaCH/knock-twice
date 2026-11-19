@@ -87,12 +87,17 @@ export const MsgDeliverSchema = z.strictObject({
   at: TimestampSchema,
 });
 
-/** The server accepted and relayed message `id`. */
+/**
+ * The server accepted and relayed message `id`. `text` is the form the
+ * other participant receives (after relay compression), so the sender can
+ * see exactly what will be felt.
+ */
 export const MsgAckSchema = z.strictObject({
   ...base,
   type: z.literal('msg.ack'),
   id: MessageIdSchema,
   at: TimestampSchema,
+  text: MessageTextSchema.optional(),
 });
 
 export const ErrorMessageSchema = z.strictObject({

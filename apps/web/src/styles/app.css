@@ -2482,6 +2482,22 @@ select.input {
   overflow-wrap: anywhere;
 }
 
+.incoming .btn-row {
+  margin: 0;
+}
+
+.incoming-history summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.incoming-history .thread {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* ============================================================ settings */
 
 .settings-grid {

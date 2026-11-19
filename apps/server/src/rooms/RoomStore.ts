@@ -11,6 +11,11 @@ import type { MsgDeliver, Role, Settings, SettingsPatch } from '@knock-twice/pro
  * per-room ring buffer so a participant who reconnects, or who joins after
  * the other person already started talking, receives what they missed.
  *
+ * History belongs to the seat, not the room: when a seat is freed (explicit
+ * leave, or the reconnect grace running out) every message addressed to that
+ * role is forgotten, so whoever claims the seat next starts with an empty
+ * history instead of reading the previous occupant's conversation.
+ *
  * The interface is asynchronous so a shared store (Redis, DynamoDB) can
  * replace MemoryRoomStore without touching the relay.
  */
@@ -68,6 +73,12 @@ export interface RoomStore {
   markAway(code: string, role: Role, now: number): Promise<void>;
   /** Free a seat. Deletes the room when no seat is held any more. */
   leave(code: string, role: Role, now: number): Promise<void>;
+  /**
+   * Was message `id` from `from` already recorded? Resolves to the stored
+   * delivery while it is still in history, 'seen' once it has been evicted,
+   * and null for a new message (or a missing room).
+   */
+  recall(code: string, from: Role, id: string, now: number): Promise<MsgDeliver | 'seen' | null>;
   /** Store a message for delivery. De-duplicates by sender and message id. */
   record(code: string, to: Role, message: MsgDeliver, now: number): Promise<RecordResult>;
   /** The seat has received every message up to and including `seq`. */
@@ -174,8 +185,14 @@ export class MemoryRoomStore implements RoomStore {
 
   private expireStaleSeats(room: Room, now: number): void {
     for (const [role, seat] of room.seats) {
-      if (seat.state === 'away' && now - seat.awaySince >= this.graceMs) room.seats.delete(role);
+      if (seat.state === 'away' && now - seat.awaySince >= this.graceMs) this.vacate(room, role);
     }
+  }
+
+  /** Free a seat and forget the messages its occupant was sent. */
+  private vacate(room: Room, role: Role): void {
+    room.seats.delete(role);
+    room.history = room.history.filter((m) => m.to !== role);
   }
 
   async create(now: number): Promise<RoomInfo | null> {
@@ -258,10 +275,17 @@ export class MemoryRoomStore implements RoomStore {
   async leave(code: string, role: Role, now: number): Promise<void> {
     const room = this.rooms.get(code);
     if (room === undefined) return;
-    room.seats.delete(role);
+    this.vacate(room, role);
     room.lastActivity = now;
     // Conversations are private: once nobody holds a seat, forget everything.
     if (room.seats.size === 0) this.rooms.delete(code);
+  }
+
+  async recall(code: string, from: Role, id: string, now: number): Promise<MsgDeliver | 'seen' | null> {
+    const room = this.live(code, now);
+    if (room === undefined || !room.seenIds.has(`${from}:${id}`)) return null;
+    const stored = room.history.find((m) => m.message.from === from && m.message.id === id);
+    return stored === undefined ? 'seen' : stored.message;
   }
 
   async record(code: string, to: Role, message: MsgDeliver, now: number): Promise<RecordResult> {

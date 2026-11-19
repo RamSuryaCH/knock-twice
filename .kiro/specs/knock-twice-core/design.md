@@ -50,7 +50,7 @@ C4Container
   System_Ext(bedrock, "Amazon Bedrock", "Converse API")
   Rel(speaker, web, "Uses", "HTTPS")
   Rel(reader, web, "Uses", "Touch, vibration")
-  Rel(web, server, "REST /api/compress, /api/predict, /api/rooms", "HTTPS JSON")
+  Rel(web, server, "REST /api/compress, /api/predict", "HTTPS JSON")
   Rel(web, server, "Room frames", "WSS /ws")
   Rel(server, rooms, "Reads and writes", "In process")
   Rel(server, bedrock, "Converse", "HTTPS")
@@ -100,9 +100,9 @@ sequenceDiagram
     AI-->>R: "R U OK?" (Bedrock or fallback, validated)
   end
   R->>R: morse = encode(text) from morse-core
-  R-->>S: msg.ack {id}
+  R-->>S: msg.ack {id, text} (the delivered form, shown in the speaker's thread)
   R-->>T: msg.deliver {id, text, morse, original, from, at}
-  T->>T: planPlayback then Scheduler drives vibration, tone, flash, board
+  T->>T: Scheduler.enqueue: messages play in order, 1.5 s apart, never cut off
 ```
 
 ### Tap to speech (paired)

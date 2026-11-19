@@ -41,8 +41,15 @@ questions. The spirits were a hoax. The need to be heard was real.
   REPEAT.
 - **AI telegram compression** with Amazon Bedrock (Nova Micro via the Converse
   API) and a deterministic on-device fallback that is always available. The
-  model output is validated: it must be shorter, non-blank and fully encodable,
-  or the fallback is used.
+  model output is validated: it must be shorter, non-blank, fully encodable,
+  and keep every negation (NOT, NO, DON'T) and every number of the input, or
+  the fallback is used. Relay compression shares one per-IP model budget with
+  `/api/compress`, and the speaker's thread shows the exact form the reader felt.
+- **Paired reader that never misses a message.** Incoming messages are queued
+  and felt one after another with a pause between them, including the missed
+  messages replayed after a reconnect. The reader's screen stays awake, a
+  keyboard-reachable Leave room control frees the seat, and a freed seat starts
+  empty: the next person to take it never receives the earlier conversation.
 - **Four ways to use it:** a 60 second judge tour, a five lesson tutorial, face
   to face on one phone, or two phones paired by room code or QR.
 - **Works offline** (service worker) except pairing. No account. No tracking.
@@ -81,7 +88,7 @@ flowchart LR
   end
   subgraph Server [apps/server: one Node container]
     Static[Static web app]
-    REST["/api/health, /api/compress, /api/predict, /api/rooms"]
+    REST["/api/health, /api/compress, /api/predict"]
     WS["/ws RelayHub"] --> Rooms[(MemoryRoomStore)]
     REST --> AI[ResilientProvider]
     WS --> AI
@@ -129,7 +136,7 @@ NODE_ENV=production node apps/server/dist/index.js
 
 ```bash
 pnpm -r typecheck
-pnpm test                                    # 250 tests in 23 files
+pnpm test                                    # 271 tests in 23 files
 pnpm exec vitest run --project morse-core    # or protocol, server, web
 ```
 
@@ -137,8 +144,8 @@ pnpm exec vitest run --project morse-core    # or protocol, server, web
 |---------|-------|-----------|
 | morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
 | protocol | 30 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
-| server | 84 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, real socket pairing, resume and replay, rate limits, 3 relay properties over random frame sequences |
-| web | 52 | QR encoder, scheduler and flash safety, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
+| server | 100 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops a NOT or a number rejected, shared model budget, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
+| web | 57 | QR encoder, scheduler queue and flash safety, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
 
 Browser smoke test with axe-core (18 checks, including two pages pairing and
 talking):
@@ -163,9 +170,11 @@ All optional. Validated in `apps/server/src/config.ts`. See `.env.example`.
 | `HOST` | `0.0.0.0` | Bind address |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `silent` |
 | `ALLOWED_ORIGINS` | empty | Comma-separated exact origins allowed cross-origin. Empty: same origin in production, any in development |
-| `TRUST_PROXY` | `false` | Read client IP from proxy headers (set `true` on Render or Fly) |
+| `TRUST_PROXY` | `none` | Proxy header for the client IP: `fly` (Fly-Client-IP only), `xff` (rightmost X-Forwarded-For hop, Render), `none`. `true` means `xff` |
+| `TRUST_PROXY_HOPS` | `1` | `xff` mode: trusted proxies that append to X-Forwarded-For |
+| `PUBLIC_URL` | empty | Public origin for absolute link-preview images (falls back to `RENDER_EXTERNAL_URL` or `FLY_APP_NAME`) |
 | `ROOM_TTL_MINUTES` | `60` | Sliding room lifetime |
-| `MAX_ROOMS` | `1000` | Room cap, then 503 |
+| `MAX_ROOMS` | `1000` | Room cap, then `UNAVAILABLE` on `room.create` |
 | `MAX_CONNECTIONS_PER_IP` | `20` | Socket cap per IP, then 429 |
 | `WEB_DIST_DIR` | `apps/web/dist` | Built web app directory (`/app/web` in Docker) |
 | `AI_PROVIDER` | `fallback` | `fallback` (on-device rules, free) or `bedrock` |

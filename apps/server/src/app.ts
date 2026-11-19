@@ -40,7 +40,11 @@ export interface AppOverrides {
   heartbeatMs?: number;
   sweepMs?: number;
   wsRate?: { capacity: number; refillPerSecond: number };
-  httpRate?: Partial<Record<'global' | 'compress' | 'predict' | 'rooms', { capacity: number; refillPerSecond: number }>>;
+  /**
+   * `compress` is the shared model budget: POST /api/compress and every relay
+   * message that reaches the model draw from the same per-IP bucket.
+   */
+  httpRate?: Partial<Record<'global' | 'compress' | 'predict', { capacity: number; refillPerSecond: number }>>;
 }
 
 export interface BuiltApp {
@@ -61,7 +65,6 @@ const DEFAULT_HTTP_RATES = {
   global: { capacity: 120, refillPerSecond: 4 },
   compress: { capacity: 20, refillPerSecond: 0.5 },
   predict: { capacity: 60, refillPerSecond: 5 },
-  rooms: { capacity: 10, refillPerSecond: 0.2 },
 };
 
 /** Build the Hono app and the relay without listening (used by tests). */
@@ -74,21 +77,22 @@ export function buildApp(config: ServerConfig, logger: Logger, overrides: AppOve
     ...(overrides.primaryProvider === undefined ? {} : { primary: overrides.primaryProvider }),
     ...(overrides.fetchImpl === undefined ? {} : { fetchImpl: overrides.fetchImpl }),
   });
+  const rates = { ...DEFAULT_HTTP_RATES, ...overrides.httpRate };
+  const limiter = (r: { capacity: number; refillPerSecond: number }): KeyedRateLimiter => new KeyedRateLimiter(r, now);
+  const globalLimiter = limiter(rates.global);
+  const limits = { compress: limiter(rates.compress), predict: limiter(rates.predict) };
+
   const hub = new RelayHub({
     store,
     ai,
     logger: logger.child({ component: 'relay' }),
     now,
+    aiBudget: (ip) => limits.compress.take(ip).ok,
     ...(overrides.wsRate === undefined ? {} : { rate: overrides.wsRate }),
   });
 
   const webDir = overrides.webDistDir === undefined ? (config.webDistDir ?? defaultWebDist()) : overrides.webDistDir;
-  const site = createStaticSite(webDir);
-
-  const rates = { ...DEFAULT_HTTP_RATES, ...overrides.httpRate };
-  const limiter = (r: { capacity: number; refillPerSecond: number }): KeyedRateLimiter => new KeyedRateLimiter(r, now);
-  const globalLimiter = limiter(rates.global);
-  const limits = { compress: limiter(rates.compress), predict: limiter(rates.predict), rooms: limiter(rates.rooms) };
+  const site = createStaticSite(webDir, { publicUrl: config.publicUrl });
 
   const app = new Hono<AppEnv>();
   const headers = securityHeaders(config.isProduction);
@@ -182,7 +186,6 @@ export function buildApp(config: ServerConfig, logger: Logger, overrides: AppOve
     globalLimiter.sweep();
     limits.compress.sweep();
     limits.predict.sweep();
-    limits.rooms.sweep();
   };
   const limiterTimer = setInterval(sweepLimiters, 60_000);
   limiterTimer.unref();

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ApiErrorBodySchema,
   CompressEnvelopeSchema,
-  CreateRoomEnvelopeSchema,
   HealthEnvelopeSchema,
   PredictEnvelopeSchema,
 } from '@knock-twice/protocol';
@@ -123,20 +122,41 @@ describe('POST /api/predict', () => {
   });
 });
 
-describe('POST /api/rooms', () => {
-  it('reserves a room for QR pairing', async () => {
-    const res = await app().request(new Request('http://localhost/api/rooms', { method: 'POST' }));
-    expect(res.status).toBe(201);
-    const { data } = CreateRoomEnvelopeSchema.parse(await res.json());
-    expect(data.code).toMatch(/^[A-Z2-9]{6}$/);
+describe('room creation', () => {
+  it('has no REST endpoint that reserves empty rooms', async () => {
+    const a = app({ MAX_ROOMS: '1' });
+    for (let i = 0; i < 3; i += 1) {
+      const res = await a.request(new Request('http://localhost/api/rooms', { method: 'POST' }));
+      expect(res.status).toBe(404);
+    }
+    const health = HealthEnvelopeSchema.parse(await (await a.request('/api/health')).json());
+    expect(health.data.rooms).toBe(0);
+  });
+});
+
+describe('client ip behind proxies', () => {
+  const limitedApp = (env: Record<string, string>) =>
+    app(env, { httpRate: { global: { capacity: 1, refillPerSecond: 0.001 } } });
+  const call = (a: ReturnType<typeof app>, headers: Record<string, string>) =>
+    a.request(post('/api/predict', { prefix: 'a' }, headers));
+
+  it('ignores a client-chosen Fly-Client-IP unless TRUST_PROXY=fly', async () => {
+    const a = limitedApp({ TRUST_PROXY: 'xff' });
+    expect((await call(a, { 'x-forwarded-for': '203.0.113.9', 'fly-client-ip': '1.1.1.1' })).status).toBe(200);
+    expect((await call(a, { 'x-forwarded-for': '203.0.113.9', 'fly-client-ip': '2.2.2.2' })).status).toBe(429);
   });
 
-  it('returns 503 when the server is at room capacity', async () => {
-    const a = app({ MAX_ROOMS: '1' });
-    expect((await a.request(new Request('http://localhost/api/rooms', { method: 'POST' }))).status).toBe(201);
-    const res = await a.request(new Request('http://localhost/api/rooms', { method: 'POST' }));
-    expect(res.status).toBe(503);
-    expect(ApiErrorBodySchema.parse(await res.json()).errors[0]?.code).toBe('UNAVAILABLE');
+  it('keys on the rightmost X-Forwarded-For hop, so spoofed left entries do not reset the limit', async () => {
+    const a = limitedApp({ TRUST_PROXY: 'xff' });
+    expect((await call(a, { 'x-forwarded-for': '9.9.9.1, 203.0.113.9' })).status).toBe(200);
+    expect((await call(a, { 'x-forwarded-for': '9.9.9.2, 203.0.113.9' })).status).toBe(429);
+  });
+
+  it('trusts Fly-Client-IP on Fly and ignores X-Forwarded-For there', async () => {
+    const a = limitedApp({ TRUST_PROXY: 'fly' });
+    expect((await call(a, { 'fly-client-ip': '203.0.113.9', 'x-forwarded-for': '9.9.9.1' })).status).toBe(200);
+    expect((await call(a, { 'fly-client-ip': '203.0.113.9', 'x-forwarded-for': '9.9.9.2' })).status).toBe(429);
+    expect((await call(a, { 'fly-client-ip': '203.0.113.10' })).status).toBe(200);
   });
 });
 

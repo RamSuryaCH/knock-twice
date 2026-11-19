@@ -121,6 +121,12 @@ seconds and use the fallback (circuit breaker).
 device with morse-core within 3.5 seconds.
 5.7 WHERE the recipient chose compression `off` or the text came from taps THE
 SYSTEM SHALL deliver the text unchanged.
+5.8 IF a model compression has fewer negations (NOT, NO, NEVER, DON'T, CAN'T and
+similar) than the input, or loses or changes any digit sequence of the input,
+THEN THE SYSTEM SHALL reject it and use the deterministic result.
+5.9 THE SYSTEM SHALL charge every model call, from `/api/compress` or from the
+relay, to one per-IP budget, and WHEN that budget is spent THE SYSTEM SHALL
+compress with the deterministic rules instead of calling the model.
 
 ## R6. Speech in and speech out
 
@@ -176,6 +182,10 @@ protocol schemas and reject unknown fields with a typed error.
 to logs.
 10.3 THE SYSTEM SHALL rate limit each REST route per IP and each socket per
 connection, returning 429 with `Retry-After`.
+10.7 THE SYSTEM SHALL take the client IP from exactly one proxy header chosen
+by `TRUST_PROXY`: `fly` reads only `Fly-Client-IP`, `xff` reads the
+`X-Forwarded-For` entry `TRUST_PROXY_HOPS` places from the right, and `none`
+reads the socket address, so a client cannot choose its own rate-limit key.
 10.4 THE SYSTEM SHALL send CSP, nosniff, frame DENY, Referrer-Policy, COOP,
 CORP and Permissions-Policy headers, and HSTS in production.
 10.5 IF a static path contains traversal, dotfiles, NUL or backslashes THEN THE

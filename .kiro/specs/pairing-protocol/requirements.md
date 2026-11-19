@@ -16,8 +16,8 @@ Schemas live in `packages/protocol/src`, the relay in
 **User story:** As a speaker, I want to start a room and let the reader join in
 seconds, so that we can talk from different places.
 
-1.1 WHEN a client sends `room.create` or calls `POST /api/rooms` THE SYSTEM
-SHALL create a room with a 6 character code from a 32 character alphabet that
+1.1 WHEN a client sends `room.create` THE SYSTEM SHALL create a room, seat the
+creator in it at once (there is no way to reserve an empty room), with a 6 character code from a 32 character alphabet that
 excludes I, O, 0 and 1, generated with `crypto.randomInt`.
 1.2 THE SYSTEM SHALL give each room exactly two seats, `speaker` and `tapper`.
 1.3 WHEN a client sends `room.join` with a code and role THE SYSTEM SHALL seat
@@ -29,7 +29,8 @@ IF both seats are held THEN THE SYSTEM SHALL reply `ROOM_FULL`.
 1.6 WHEN a room has been unjoined for 10 minutes, or idle past
 `ROOM_TTL_MINUTES` (default 60), THE SYSTEM SHALL delete it.
 1.7 WHEN both participants leave THE SYSTEM SHALL delete the room at once.
-1.8 IF `MAX_ROOMS` is reached THEN THE SYSTEM SHALL reply 503 `UNAVAILABLE`.
+1.8 IF `MAX_ROOMS` is reached THEN THE SYSTEM SHALL reply `UNAVAILABLE` to
+`room.create`.
 1.9 WHEN the web app shows a room THE SYSTEM SHALL display the code and a QR
 code for `/join/CODE?role=<the other role>`.
 
@@ -38,18 +39,32 @@ code for `/join/CODE?role=<the other role>`.
 **User story:** As either participant, I want every message to arrive once and
 in order.
 
-2.1 WHEN a seated client sends `msg.text` THE SYSTEM SHALL reply `msg.ack` to
-the sender and send `msg.deliver` with `text`, exact `morse`, `from`, `source`
+2.1 WHEN a seated client sends `msg.text` THE SYSTEM SHALL reply `msg.ack`
+carrying the delivered `text` to the sender and send `msg.deliver` with `text`, exact `morse`, `from`, `source`
 and `at` to the other seat.
 2.2 WHERE the recipient's settings call for compression THE SYSTEM SHALL
 compress the text and include `original` only when the text changed.
 2.3 IF the same `from:id` is sent twice THEN THE SYSTEM SHALL ack again but
-deliver only once.
+deliver only once, and SHALL detect the duplicate before compressing so a
+resend never causes a second model call.
 2.4 WHILE the other seat is empty THE SYSTEM SHALL keep up to 50 messages in a
 ring buffer and deliver missed messages when that seat joins or resumes.
 2.5 WHEN a client sends `msg.tapping` THE SYSTEM SHALL forward `peer.tapping`.
 2.6 WHEN a client sends `settings.sync` THE SYSTEM SHALL store it for that seat
 and forward `peer.settings`.
+2.7 WHEN messages arrive on the reader's device THE web app SHALL play them in
+arrival order with a 1.5 second pause between them, never letting one cancel
+another, and SHALL show how many are waiting. WHEN the reader asks to feel a
+message again THE web app SHALL interrupt the current one and replay it in full
+afterwards.
+2.8 IF the reader's page has not had a user gesture yet (vibration would be
+ignored) THEN THE web app SHALL hold incoming messages and offer a control that
+starts them.
+2.9 WHILE the reader's room screen is open THE web app SHALL hold a screen wake
+lock, request it again when the page becomes visible, and offer a keyboard
+reachable "Leave room" control.
+2.10 WHEN the speaker composes in a room THE web app SHALL preview compression
+with the reader's shared delivery settings, which the relay applies.
 
 ## R3. Reconnect and resume
 
@@ -92,3 +107,6 @@ and drop invalid ones.
 
 5.1 THE SYSTEM SHALL keep messages only in memory and only in the room buffer.
 5.2 THE SYSTEM SHALL log room codes masked to 2 characters and never log text.
+5.3 WHEN a seat is freed (explicit leave, or the 120 second grace running out)
+THE SYSTEM SHALL forget every message addressed to that role, so the next
+occupant of the seat starts with an empty history.

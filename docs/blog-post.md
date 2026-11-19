@@ -81,7 +81,7 @@ to messages that contain both dots and dashes, and added a second property:
 after one calibration message, any message at the same speed decodes.
 
 The repo has 30 properties like this across the Morse engine, the protocol and
-the relay server, and 250 tests in total.
+the relay server, and 271 tests in total.
 
 ## How Kiro shaped it
 

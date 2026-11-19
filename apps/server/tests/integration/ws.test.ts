@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import { encode } from '@knock-twice/morse-core';
 import { parseServerMessage } from '@knock-twice/protocol';
 import type { ClientMessage, ServerMessage } from '@knock-twice/protocol';
+import type { CompressOptions, CompressOutput, Provider } from '../../src/ai/Provider.js';
 import { startServer } from '../../src/app.js';
 import type { AppOverrides, RunningServer } from '../../src/app.js';
 import { silentLogger } from '../../src/logger.js';
@@ -86,6 +87,20 @@ async function pair(server: RunningServer): Promise<{ speaker: Client; tapper: C
   return { speaker, tapper, code: created.code };
 }
 
+/** A stand-in model that counts calls and returns a fixed short form. */
+function countingModel(text = 'PLS WAIT'): { provider: Provider; calls: () => number } {
+  let calls = 0;
+  const provider: Provider = {
+    name: 'bedrock',
+    compress: async (_t: string, _o: CompressOptions): Promise<CompressOutput> => {
+      calls += 1;
+      return { text, applied: ['ai:test'] };
+    },
+    predict: async () => ({ words: [], phrases: [] }),
+  };
+  return { provider, calls: () => calls };
+}
+
 describe('WebSocket relay', () => {
   it('pairs two clients by room code and delivers messages with Morse attached', async () => {
     const server = await start();
@@ -99,7 +114,7 @@ describe('WebSocket relay', () => {
     expect(deliver).toMatchObject({ id: 'm1', text: 'SOS', morse: '... --- ...', from: 'speaker', source: 'typed' });
     expect(deliver.original).toBeUndefined();
     const ack = await speaker.next('msg.ack');
-    expect(ack).toMatchObject({ id: 'm1', reqId: 'r9' });
+    expect(ack).toMatchObject({ id: 'm1', reqId: 'r9', text: 'SOS' });
 
     tapper.send({ v: 1, type: 'msg.text', id: 't1', text: 'YES', source: 'tap' });
     const back = await speaker.next('msg.deliver');
@@ -116,6 +131,60 @@ describe('WebSocket relay', () => {
     expect(deliver.text).toContain('PLS');
     expect(deliver.text.length).toBeLessThan(deliver.original?.length ?? 0);
     expect(deliver.morse).toBe(encode(deliver.text).morse);
+    // The speaker's ack carries exactly what the reader received.
+    expect((await speaker.next('msg.ack')).text).toBe(deliver.text);
+  });
+
+  it('never calls the model twice for a resent message id', async () => {
+    const model = countingModel();
+    const server = await start({}, { primaryProvider: model.provider });
+    const { speaker, tapper } = await pair(server);
+    const frame: ClientMessage = { v: 1, type: 'msg.text', id: 'dup', text: 'could you please wait', source: 'typed' };
+    speaker.send(frame);
+    expect((await tapper.next('msg.deliver')).text).toBe('PLS WAIT');
+    expect((await speaker.next('msg.ack')).text).toBe('PLS WAIT');
+    speaker.send(frame);
+    expect(await speaker.next('msg.ack')).toMatchObject({ id: 'dup', text: 'PLS WAIT' });
+    expect(model.calls()).toBe(1);
+    expect(tapper.received.filter((m) => m.type === 'msg.deliver')).toHaveLength(1);
+  });
+
+  it('charges relay compression to the same per-IP model budget as POST /api/compress', async () => {
+    const model = countingModel();
+    const server = await start({}, { primaryProvider: model.provider, httpRate: { compress: { capacity: 2, refillPerSecond: 0.001 } } });
+    const { speaker, tapper } = await pair(server);
+    for (let i = 0; i < 4; i += 1) {
+      speaker.send({ v: 1, type: 'msg.text', id: `b${i}`, text: 'could you please wait, thank you', source: 'typed' });
+      await tapper.next('msg.deliver');
+    }
+    // Two messages used the model; the rest were shortened by the free rules.
+    expect(model.calls()).toBe(2);
+    const delivered = tapper.received.filter((m) => m.type === 'msg.deliver');
+    expect(delivered.map((m) => m.text).slice(0, 2)).toEqual(['PLS WAIT', 'PLS WAIT']);
+    for (const m of delivered.slice(2)) expect(m.text).toContain('PLS');
+    // The REST preview now shares the empty bucket.
+    const res = await fetch(`http://127.0.0.1:${server.address.port}/api/compress`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'please wait' }),
+    });
+    expect(res.status).toBe(429);
+  });
+
+  it('gives a stranger who takes a freed seat none of the earlier conversation', async () => {
+    const server = await start();
+    const { speaker, tapper, code } = await pair(server);
+    speaker.send({ v: 1, type: 'msg.text', id: 'secret', text: 'MY PIN IS 4821', source: 'typed' });
+    await tapper.next('msg.deliver');
+    tapper.send({ v: 1, type: 'room.leave' });
+    expect((await speaker.next('peer.left')).role).toBe('tapper');
+
+    const stranger = await connect(server);
+    stranger.send({ v: 1, type: 'room.join', code, role: 'tapper' });
+    expect((await stranger.next('room.joined')).resumed).toBe(false);
+    stranger.send({ v: 1, type: 'ping', t: 1 });
+    await stranger.next('pong');
+    expect(stranger.received.some((m) => m.type === 'msg.deliver')).toBe(false);
   });
 
   it('relays typing indicators and answers ping', async () => {

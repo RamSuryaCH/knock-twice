@@ -9,7 +9,7 @@ import {
   type OutputChannel,
 } from '../src/output/channels';
 import { formatDuration, planPlayback } from '../src/output/plan';
-import { Scheduler, cueSheet, type PlaybackEvent } from '../src/output/Scheduler';
+import { QUEUE_GAP_MS, Scheduler, cueSheet, type PlaybackEvent } from '../src/output/Scheduler';
 import { FakeClock } from './fake-clock';
 
 const at20 = { wpm: 20 };
@@ -93,6 +93,63 @@ describe('Scheduler', () => {
     await expect(first.done).resolves.toBe('cancelled');
     clock.advance(60_000);
     await expect(second.done).resolves.toBe('finished');
+  });
+
+  it('queued messages play in order without cutting each other off', async () => {
+    const clock = new FakeClock();
+    const audio = recorder('audio');
+    const scheduler = new Scheduler(clock, [audio]);
+    const texts: string[] = [];
+    const onEvent = (e: PlaybackEvent): void => {
+      if (e.type === 'start') texts.push(`${e.plan.normalized}@${clock.now()}`);
+    };
+    let changes = 0;
+    scheduler.subscribe(() => {
+      changes += 1;
+    });
+    // A burst, like the missed messages replayed on join.
+    const a = scheduler.enqueue('E', { timing: at20, channels: ['audio'], onEvent });
+    const b = scheduler.enqueue('T', { timing: at20, channels: ['audio'], onEvent });
+    const c = scheduler.enqueue('E', { timing: at20, channels: ['audio'], onEvent });
+    expect(scheduler.playing).toBe(true);
+    expect(scheduler.pending).toBe(2);
+    clock.advance(60_000);
+    await expect(Promise.all([a, b, c])).resolves.toEqual(['finished', 'finished', 'finished']);
+    // E is 60 ms and T is 180 ms; each next message waits for the gap.
+    expect(texts).toEqual(['E@0', `T@${60 + QUEUE_GAP_MS}`, `E@${60 + QUEUE_GAP_MS + 180 + QUEUE_GAP_MS}`]);
+    expect(audio.stops).toBe(0);
+    expect(scheduler.pending).toBe(0);
+    expect(changes).toBeGreaterThan(0);
+  });
+
+  it('a replay interrupts a queued message, which then plays again in full', async () => {
+    const clock = new FakeClock();
+    const scheduler = new Scheduler(clock, [recorder('audio')]);
+    const starts: string[] = [];
+    const onEvent = (e: PlaybackEvent): void => {
+      if (e.type === 'start') starts.push(e.plan.normalized);
+    };
+    const queued = scheduler.enqueue('HELLO', { timing: at20, channels: ['audio'], onEvent });
+    clock.advance(100);
+    const replay = scheduler.play('SOS', { timing: at20, channels: ['audio'], onEvent });
+    expect(scheduler.pending).toBe(1);
+    clock.advance(60_000);
+    await expect(replay.done).resolves.toBe('finished');
+    await expect(queued).resolves.toBe('finished');
+    expect(starts).toEqual(['HELLO', 'SOS', 'HELLO']);
+  });
+
+  it('cancel stops the message playing and drops the queue', async () => {
+    const clock = new FakeClock();
+    const scheduler = new Scheduler(clock, [recorder('audio')]);
+    const a = scheduler.enqueue('PARIS', { timing: at20, channels: ['audio'] });
+    const b = scheduler.enqueue('PARIS', { timing: at20, channels: ['audio'] });
+    clock.advance(100);
+    scheduler.cancel();
+    await expect(Promise.all([a, b])).resolves.toEqual(['cancelled', 'cancelled']);
+    expect(scheduler.playing).toBe(false);
+    expect(scheduler.pending).toBe(0);
+    expect(clock.pending).toBe(0);
   });
 
   it('only starts selected and supported channels', () => {

@@ -31,8 +31,17 @@
   - [x] 5.4 Pair screen with QR (`apps/web/src/lib/qr.ts`)
   - _Requirements: R1.9, R3.5, R3.6, R4.7_
 
-- [x] 6. REST room creation `POST /api/rooms` with 503 at capacity
+- [x] 6. Room capacity: `room.create` answers `UNAVAILABLE` at `MAX_ROOMS`
+  (the `POST /api/rooms` reservation endpoint was removed in review fixes v1,
+  because nothing used it and it could fill the cap with empty rooms)
   - _Requirements: R1.1, R1.8_
 
 - [x] 7. Privacy: masked codes and redacted logs
   - _Requirements: R5.1, R5.2_
+
+- [x] 8. Review fixes v1
+  - [x] 8.1 Forget a freed seat's history (`RoomStore.vacate`)
+  - [x] 8.2 `recall` de-duplicates before compression; ack carries delivered text
+  - [x] 8.3 Reader playback queue (`Scheduler.enqueue`), pending count, gesture gate
+  - [x] 8.4 Wake lock and Leave room on the reader screen; reader-settings preview
+  - _Requirements: R2.1, R2.3, R2.7, R2.8, R2.9, R2.10, R5.3_

@@ -12,8 +12,10 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Render's proxy appends the client to X-Forwarded-For. Fly-Client-IP is
+      # not trusted here because Render passes it through from the client.
       - key: TRUST_PROXY
-        value: "true"
+        value: xff
       - key: AI_PROVIDER
         value: fallback
       - key: AWS_REGION

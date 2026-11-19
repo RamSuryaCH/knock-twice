@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { normalizeRoomCode, type Role } from '@knock-twice/protocol';
-import Composer, { type ComposerSend } from '../components/Composer';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_SETTINGS, normalizeRoomCode, type Role, type SettingsPatch } from '@knock-twice/protocol';
+import Composer, { type ComposerSend, type DeliveryStyle } from '../components/Composer';
 import Layout from '../components/Layout';
 import QrCode from '../components/QrCode';
 import Thread from '../components/Thread';
@@ -9,6 +9,7 @@ import TapPad from '../input/TapPad';
 import { useTap } from '../input/useTap';
 import { Link, navigate, replaceUrlSilently } from '../lib/router';
 import { getSettings, protocolSettings, useSettings } from '../lib/settings';
+import { useWakeLock } from '../lib/wake-lock';
 import type { RoomSnapshot, ThreadMessage } from '../net/RoomClient';
 import { useRoom } from '../net/useRoom';
 import { usePlayer } from '../output/player';
@@ -45,6 +46,27 @@ function StatusPill({ snapshot }: { snapshot: RoomSnapshot }) {
       {text}
     </p>
   );
+}
+
+/**
+ * Has the page had a user gesture yet? Android Chrome ignores
+ * navigator.vibrate until it has, so after a reload the replayed missed
+ * messages would play silently. Browsers without the API are treated as
+ * ready (they either do not need it or cannot vibrate at all).
+ */
+function hasUserActivation(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return ua === undefined ? true : ua.hasBeenActive;
+}
+
+/** What the relay will apply for the reader: their shared settings over the defaults. */
+export function readerDelivery(peer: SettingsPatch | null): DeliveryStyle {
+  return {
+    compression: peer?.compression ?? DEFAULT_SETTINGS.compression,
+    qCodes: peer?.qCodes ?? DEFAULT_SETTINGS.qCodes,
+    wpm: peer?.wpm ?? DEFAULT_SETTINGS.wpm,
+  };
 }
 
 function SharePanel({ code, role }: { code: string; role: Role }) {
@@ -111,15 +133,48 @@ export default function Room({ code: rawCode, role }: { code: string; role: Role
 
 function RoomSession({ code, creating, role }: { code: string | undefined; creating: boolean; role: Role }) {
   const settings = useSettings();
-  const { view: playView, play } = usePlayer();
+  const { view: playView, play, enqueue, pending } = usePlayer();
   const [latest, setLatest] = useState<ThreadMessage | null>(null);
+  // Incoming messages play one after another, never cutting each other off.
+  // Until the page has had a gesture they wait here, because vibration
+  // would be ignored.
+  const [armed, setArmed] = useState(hasUserActivation);
+  const held = useRef<string[]>([]);
+  const [heldCount, setHeldCount] = useState(0);
+
+  const arm = (): void => {
+    if (armed) return;
+    setArmed(true);
+    const waiting = held.current.splice(0);
+    setHeldCount(0);
+    for (const text of waiting) void enqueue(text);
+  };
+
+  useEffect(() => {
+    if (armed || role !== 'tapper') return;
+    const onGesture = (): void => arm();
+    window.addEventListener('pointerdown', onGesture, { once: true });
+    window.addEventListener('keydown', onGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+  });
 
   const onMessage = (m: ThreadMessage): void => {
     if (m.from === role) return;
     setLatest(m);
-    if (role === 'tapper') void play(m.text);
-    else if (getSettings().speakReplies) speak(m.text, getSettings().speechLang);
+    if (role === 'tapper') {
+      if (armed) void enqueue(m.text);
+      else {
+        held.current.push(m.text);
+        setHeldCount(held.current.length);
+      }
+    } else if (getSettings().speakReplies) speak(m.text, getSettings().speechLang);
   };
+
+  // The reader's screen must stay on: the conversation is felt, not watched.
+  useWakeLock(role === 'tapper');
 
   const shared = useMemo(() => protocolSettings(settings), [settings]);
   const { snapshot, client } = useRoom({ role, code, settings: shared, onMessage });
@@ -143,6 +198,12 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
   }, [role, client, view.pressed, view.draft]);
 
   const failed = snapshot.status === 'failed';
+  const leave = (): void => {
+    client.leave();
+    navigate('/pair');
+  };
+  const waiting = pending + heldCount;
+  const incoming = snapshot.messages.filter((m) => m.from !== role);
   const title = snapshot.code !== null ? `Room ${snapshot.code}` : 'Starting a room';
 
   if (role === 'tapper') {
@@ -165,9 +226,28 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
               {latest === null ? 'Waiting for a message.' : latest.text}
             </p>
             <TelegramTape marks={playView.tape} label="INCOMING" live={playView.playing} />
-            <button type="button" className="btn btn-ghost btn-small" disabled={latest === null} onClick={() => latest !== null && void play(latest.text)}>
-              Feel it again
-            </button>
+            <p className="muted small" role="status" aria-live="polite">
+              {waiting === 0 ? '\u00a0' : waiting === 1 ? 'One more message is waiting.' : `${waiting} more messages are waiting.`}
+            </p>
+            {!armed && heldCount > 0 && (
+              <button type="button" className="btn btn-primary" onClick={arm}>
+                Touch here to start feeling messages
+              </button>
+            )}
+            <div className="btn-row">
+              <button type="button" className="btn btn-ghost btn-small" disabled={latest === null} onClick={() => latest !== null && void play(latest.text)}>
+                Feel it again
+              </button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={leave}>
+                Leave room
+              </button>
+            </div>
+            {incoming.length > 1 && (
+              <details className="incoming-history">
+                <summary>All messages ({incoming.length})</summary>
+                <Thread items={incoming} me={role} onReplay={(m) => void play(m.text)} />
+              </details>
+            )}
           </section>
           <TapPad view={view} controller={controller} label="Morse key. Tap your reply, hold to send." size="full" disabled={snapshot.status !== 'joined'} />
         </div>
@@ -194,7 +274,12 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
         {failed && <RoomError snapshot={snapshot} />}
         <div className="room-grid">
           <div className="room-main">
-            <Composer onSend={onSend} disabled={snapshot.status !== 'joined'} sendLabel="Send to reader" />
+            <Composer
+              onSend={onSend}
+              disabled={snapshot.status !== 'joined'}
+              sendLabel="Send to reader"
+              delivery={readerDelivery(snapshot.peerSettings)}
+            />
             <p className={`typing${snapshot.peerTapping ? ' is-on' : ''}`} aria-live="polite">
               {snapshot.peerTapping ? (
                 <>
@@ -225,14 +310,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
                 </ul>
               )}
             </div>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                client.leave();
-                navigate('/pair');
-              }}
-            >
+            <button type="button" className="btn btn-ghost" onClick={leave}>
               Leave room
             </button>
           </aside>

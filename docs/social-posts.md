@@ -55,7 +55,7 @@ ask for (check the rules page for the exact tag set before posting).
 > rhythm and speaks the reply.
 >
 > What I am proud of as a solo student developer:
-> - 250 automated tests, 30 of them property-based
+> - 271 automated tests, 30 of them property-based
 > - zero axe-core accessibility violations on every page
 > - a demo that works on any laptop with no install
 >

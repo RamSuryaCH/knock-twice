@@ -104,8 +104,6 @@ export {
   CompressEnvelopeSchema,
   PredictEnvelopeSchema,
   HealthEnvelopeSchema,
-  CreateRoomResponseSchema,
-  CreateRoomEnvelopeSchema,
   dataEnvelope,
 } from './rest.js';
 export type {
@@ -114,7 +112,6 @@ export type {
   PredictRequest,
   PredictResponse,
   HealthResponse,
-  CreateRoomResponse,
   ApiError,
   ApiErrorBody,
   ApiSuccess,

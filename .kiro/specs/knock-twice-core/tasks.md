@@ -46,7 +46,7 @@
   - _Requirements: R5.3, R5.4, R5.5_
 
 - [x] 8. HTTP API and hardening (`apps/server/src/http`, `security`)
-  - [x] 8.1 `/api/health`, `/api/compress`, `/api/predict`, `/api/rooms`
+  - [x] 8.1 `/api/health`, `/api/compress`, `/api/predict` (rooms are created over the WebSocket only)
   - [x] 8.2 Token-bucket rate limits, security headers, client IP behind proxies
   - [x] 8.3 Static hosting with SPA fallback and traversal protection
   - [x] 8.4 Redacting JSON logger, graceful shutdown
@@ -81,7 +81,14 @@
   - [x] 13.2 `.env.example` for every variable
   - _Requirements: R11.2, R10.6_
 
-- [ ] 14. Post-hackathon
-  - [ ] 14.1 Shared RoomStore for more than one instance
-  - [ ] 14.2 Field study with deafblind readers and their families
+- [x] 14. Review fixes v1
+  - [x] 14.1 Reject model compressions that drop a negation or a number
+  - [x] 14.2 One per-IP model budget shared by `/api/compress` and the relay
+  - [x] 14.3 Proxy trust modes `fly`, `xff` (rightmost hop) and `none`
+  - [x] 14.4 Absolute `og:image` and `twitter:image` from `PUBLIC_URL`
+  - _Requirements: R5.8, R5.9, R10.3, R10.7_
+
+- [ ] 15. Post-hackathon
+  - [ ] 15.1 Shared RoomStore for more than one instance
+  - [ ] 15.2 Field study with deafblind readers and their families
   - _Requirements: R11.2_

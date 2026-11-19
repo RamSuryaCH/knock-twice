@@ -43,8 +43,9 @@ sequenceDiagram
   R-->>Sp: peer.joined {role: tapper}
   Note over Tp: network drops, seat held 120 s
   Sp->>R: msg.text {id: m1}
-  R-->>Sp: msg.ack {id: m1}
+  R->>St: recall(m1): new, so compress once
   R->>St: append to ring buffer
+  R-->>Sp: msg.ack {id: m1, text: delivered form}
   Tp->>R: room.join {code, role: tapper, resumeToken}
   R->>St: resume, rotate token
   R-->>Tp: room.joined {resumed: true, resumeToken}
@@ -69,7 +70,7 @@ stateDiagram-v2
 
 | Entity | Fields |
 |--------|--------|
-| Room | `code`, `createdAt`, `expiresAt` (sliding), `seats.speaker`, `seats.tapper`, `buffer` (max 50), `seen` (from:id de-dup) |
+| Room | `code`, `createdAt`, `expiresAt` (sliding), `seats.speaker`, `seats.tapper`, `buffer` (max 50; entries addressed to a role are dropped when that seat is freed), `seen` (from:id de-dup) |
 | Seat | `role`, `connectionId`, `resumeToken`, `awaySince`, `deliveredSeq`, `settings` |
 | Frame | `{ v: 1, type, reqId?, ...payload }`, strict |
 
@@ -85,6 +86,9 @@ All errors are `error { code, message }` frames with codes from `ERROR_CODES`
 | Test | File | Requirements |
 |------|------|--------------|
 | Room store units (codes, seats, TTL, resume, buffer) | `apps/server/tests/unit/room-store.test.ts` | R1, R2.4, R3.1 to R3.3 |
+| Freed seat starts empty; recall by id | `apps/server/tests/unit/room-store.test.ts`, `ws.test.ts` | R2.3, R5.3 |
+| Reader queue: in order, replay re-queues, cancel drops | `apps/web/tests/scheduler.test.ts` | R2.7 |
+| Ack text shown in the speaker's thread | `apps/web/tests/room-client.test.ts` | R2.1 |
 | Real socket integration (pair, deliver exact morse, compression, ROOM_FULL, typed errors, rate limit, resume replay, origin 403) | `apps/server/tests/integration/ws.test.ts` | R1 to R4 |
 | Random frame sequences never crash the hub; every msg.text acked once; in-order delivery | `apps/server/tests/property/relay.property.test.ts` | R2.1, R2.3, R4.1 |
 | Client validation, de-dup, backoff, outbox, terminal errors | `apps/web/tests/room-client.test.ts` | R3.5, R3.6, R4.7 |

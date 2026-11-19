@@ -10,7 +10,7 @@ import {
   PredictRequestSchema,
   PredictResponseSchema,
 } from '@knock-twice/protocol';
-import type { CompressResponse, CreateRoomResponse, HealthResponse, PredictResponse } from '@knock-twice/protocol';
+import type { CompressResponse, HealthResponse, PredictResponse } from '@knock-twice/protocol';
 import type { ResilientProvider } from '../ai/Provider.js';
 import type { Logger } from '../logger.js';
 import type { RoomStore } from '../rooms/RoomStore.js';
@@ -29,7 +29,6 @@ export interface RouteDeps {
   limits: {
     compress: KeyedRateLimiter;
     predict: KeyedRateLimiter;
-    rooms: KeyedRateLimiter;
   };
 }
 
@@ -126,19 +125,9 @@ export function registerApiRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     return c.json({ data: checked.data });
   });
 
-  app.post('/api/rooms', async (c) => {
-    const blocked = limited(c, deps.limits.rooms);
-    if (blocked !== null) return blocked;
-    const room = await deps.store.create(deps.now());
-    if (room === null) {
-      return errorResponse(c, 503, [apiError('UNAVAILABLE', 'the server is at room capacity; try again shortly')], {
-        'Retry-After': '30',
-      });
-    }
-    const data: CreateRoomResponse = { code: room.code, expiresAt: room.expiresAt };
-    c.header('Cache-Control', 'no-store');
-    return c.json({ data }, 201);
-  });
+  // Rooms are created over the WebSocket (room.create), which joins the
+  // creator immediately. There is deliberately no REST endpoint that reserves
+  // empty rooms, so the room cap can only be filled by people who hold a seat.
 
   app.all('/api/*', (c) => errorResponse(c, 404, [apiError('NOT_FOUND', `no route for ${c.req.method} ${c.req.path}`)]));
 }

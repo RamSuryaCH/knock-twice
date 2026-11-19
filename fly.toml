@@ -13,7 +13,8 @@ kill_timeout = "15s"
 [env]
   NODE_ENV = "production"
   PORT = "8787"
-  TRUST_PROXY = "true"
+  # Fly's edge overwrites Fly-Client-IP, so it is the only header trusted.
+  TRUST_PROXY = "fly"
   AI_PROVIDER = "fallback"
   AWS_REGION = "us-east-1"
 

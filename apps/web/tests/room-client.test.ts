@@ -122,6 +122,16 @@ describe('RoomClient', () => {
     expect(last().sent.some((m) => m.type === 'msg.text' && m.id === sent.id)).toBe(true);
     last().receive({ v: 1, type: 'msg.ack', id: sent.id, at: 9 });
     expect(client.getSnapshot().messages[0]?.acked).toBe(true);
+    expect(client.getSnapshot().messages[0]?.text).toBe('Dinner is ready');
+  });
+
+  it('shows the speaker the delivered (compressed) form from the ack', () => {
+    const { client, last } = setup('ABC234');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker', 'tapper'], expiresAt: 1 });
+    const sent = client.sendText('Could you please wait', 'typed');
+    last().receive({ v: 1, type: 'msg.ack', id: sent.id, at: 9, text: 'PLS WAIT' });
+    expect(client.getSnapshot().messages[0]).toMatchObject({ acked: true, text: 'PLS WAIT', original: 'Could you please wait' });
   });
 
   it('backoff grows exponentially and is capped', () => {
