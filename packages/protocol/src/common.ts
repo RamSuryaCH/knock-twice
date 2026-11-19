@@ -33,6 +33,8 @@ export const ERROR_CODES = [
   'ROLE_TAKEN',
   'NOT_IN_ROOM',
   'RATE_LIMITED',
+  'NOT_FOUND',
+  'UNAVAILABLE',
   'INTERNAL',
 ] as const;
 
@@ -69,6 +71,15 @@ export const MessageIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, {
 
 /** Optional request id the server echoes back in its reply. */
 export const RequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/**
+ * Opaque secret the server hands each participant so a dropped connection can
+ * reclaim its seat (and receive missed messages) without anyone else being
+ * able to take it.
+ */
+export const ResumeTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/, {
+  message: 'resumeToken must be 16-128 characters of A-Z, a-z, 0-9, _ or -',
+});
 
 /** Milliseconds since the Unix epoch (or a monotonic client clock for ping). */
 export const TimestampSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);

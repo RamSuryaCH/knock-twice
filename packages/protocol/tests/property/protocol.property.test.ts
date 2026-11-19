@@ -47,6 +47,8 @@ const settingsPatchArb = fc.record(
   { requiredKeys: [] },
 );
 /** Adds the shared envelope fields, with reqId present or absent. */
+const tokenArb = fc.stringMatching(/^[A-Za-z0-9_-]{16,128}$/);
+
 function withBase<T extends object>(arb: fc.Arbitrary<T>): fc.Arbitrary<T & { v: 1; reqId?: string }> {
   return fc.tuple(arb, fc.option(idArb, { nil: undefined })).map(([m, reqId]) =>
     reqId === undefined ? { v: 1 as const, ...m } : { v: 1 as const, reqId, ...m },
@@ -55,7 +57,12 @@ function withBase<T extends object>(arb: fc.Arbitrary<T>): fc.Arbitrary<T & { v:
 
 const clientArb: fc.Arbitrary<ClientMessage> = fc.oneof(
   withBase(fc.record({ type: fc.constant('room.create' as const), role: roleArb })),
-  withBase(fc.record({ type: fc.constant('room.join' as const), code: roomCodeArb, role: roleArb })),
+  withBase(
+    fc.record(
+      { type: fc.constant('room.join' as const), code: roomCodeArb, role: roleArb, resumeToken: tokenArb },
+      { requiredKeys: ['type', 'code', 'role'] },
+    ),
+  ),
   withBase(fc.record({ type: fc.constant('room.leave' as const) })),
   withBase(
     fc.record({
@@ -72,16 +79,30 @@ const clientArb: fc.Arbitrary<ClientMessage> = fc.oneof(
 
 const serverArb: fc.Arbitrary<ServerMessage> = fc.oneof(
   withBase(
-    fc.record({ type: fc.constant('room.created' as const), code: roomCodeArb, role: roleArb, expiresAt: timeArb }),
+    fc.record(
+      {
+        type: fc.constant('room.created' as const),
+        code: roomCodeArb,
+        role: roleArb,
+        expiresAt: timeArb,
+        resumeToken: tokenArb,
+      },
+      { requiredKeys: ['type', 'code', 'role', 'expiresAt'] },
+    ),
   ),
   withBase(
-    fc.record({
-      type: fc.constant('room.joined' as const),
-      code: roomCodeArb,
-      role: roleArb,
-      peers: fc.array(roleArb, { maxLength: 2 }),
-      expiresAt: timeArb,
-    }),
+    fc.record(
+      {
+        type: fc.constant('room.joined' as const),
+        code: roomCodeArb,
+        role: roleArb,
+        peers: fc.array(roleArb, { maxLength: 2 }),
+        expiresAt: timeArb,
+        resumeToken: tokenArb,
+        resumed: fc.boolean(),
+      },
+      { requiredKeys: ['type', 'code', 'role', 'peers', 'expiresAt'] },
+    ),
   ),
   withBase(fc.record({ type: fc.constant('peer.joined' as const), role: roleArb })),
   withBase(fc.record({ type: fc.constant('peer.left' as const), role: roleArb })),

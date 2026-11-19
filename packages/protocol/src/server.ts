@@ -6,6 +6,7 @@ import {
   MessageTextSchema,
   MorseStringSchema,
   RequestIdSchema,
+  ResumeTokenSchema,
   RoleSchema,
   RoomCodeSchema,
   SettingsPatchSchema,
@@ -26,6 +27,7 @@ export const RoomCreatedSchema = z.strictObject({
   code: RoomCodeSchema,
   role: RoleSchema,
   expiresAt: TimestampSchema,
+  resumeToken: ResumeTokenSchema.optional(),
 });
 
 /** You are in the room. `peers` lists the roles already present. */
@@ -36,6 +38,9 @@ export const RoomJoinedSchema = z.strictObject({
   role: RoleSchema,
   peers: z.array(RoleSchema).max(2),
   expiresAt: TimestampSchema,
+  resumeToken: ResumeTokenSchema.optional(),
+  /** True when this join reclaimed an existing seat with a resume token. */
+  resumed: z.boolean().optional(),
 });
 
 export const PeerJoinedSchema = z.strictObject({

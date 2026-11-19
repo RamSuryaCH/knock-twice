@@ -1,0 +1,25 @@
+# Render Blueprint: one Docker web service.
+# Rooms live in memory, so keep a single instance.
+services:
+  - type: web
+    name: knock-twice
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: AI_PROVIDER
+        value: fallback
+      - key: AWS_REGION
+        value: us-east-1
+      - key: BEDROCK_MODEL_ID
+        value: amazon.nova-micro-v1:0
+      # Set in the dashboard to enable Bedrock compression (never commit it).
+      - key: AWS_BEARER_TOKEN_BEDROCK
+        sync: false

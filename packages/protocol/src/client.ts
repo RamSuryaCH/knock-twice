@@ -4,6 +4,7 @@ import {
   MessageSourceSchema,
   MessageTextSchema,
   RequestIdSchema,
+  ResumeTokenSchema,
   RoleSchema,
   RoomCodeSchema,
   SettingsPatchSchema,
@@ -24,12 +25,17 @@ export const RoomCreateSchema = z.strictObject({
   role: RoleSchema,
 });
 
-/** Join an existing room by its six-character code. */
+/**
+ * Join an existing room by its six-character code. Send the `resumeToken`
+ * from an earlier room.created / room.joined to reclaim your seat after a
+ * dropped connection.
+ */
 export const RoomJoinSchema = z.strictObject({
   ...base,
   type: z.literal('room.join'),
   code: RoomCodeSchema,
   role: RoleSchema,
+  resumeToken: ResumeTokenSchema.optional(),
 });
 
 /** Leave the current room. */

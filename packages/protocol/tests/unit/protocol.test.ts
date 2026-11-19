@@ -100,6 +100,36 @@ describe('client messages', () => {
   });
 });
 
+describe('resume tokens', () => {
+  it('accepts an optional resume token on room.join and rejects malformed ones', () => {
+    const token = 'abcdefghijklmnop_-123';
+    expect(parseClientMessage({ v: 1, type: 'room.join', code: 'K7WX2B', role: 'tapper', resumeToken: token }).ok).toBe(
+      true,
+    );
+    expect(parseClientMessage({ v: 1, type: 'room.join', code: 'K7WX2B', role: 'tapper', resumeToken: 'short' }).ok).toBe(
+      false,
+    );
+    expect(
+      parseClientMessage({ v: 1, type: 'room.join', code: 'K7WX2B', role: 'tapper', resumeToken: 'has spaces in it!!' })
+        .ok,
+    ).toBe(false);
+  });
+
+  it('carries the token and resumed flag on room.joined', () => {
+    const r = parseServerMessage({
+      v: 1,
+      type: 'room.joined',
+      code: 'K7WX2B',
+      role: 'tapper',
+      peers: ['speaker'],
+      expiresAt: 1,
+      resumeToken: 'abcdefghijklmnopqrstuvwx',
+      resumed: true,
+    });
+    expect(r.ok).toBe(true);
+  });
+});
+
 describe('server messages', () => {
   it('parses every server message type', () => {
     const messages: ServerMessage[] = [
