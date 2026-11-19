@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run server tests on relay or room change",
+      "description": "Runs the server project (unit, real-socket integration and relay property tests) when the WebSocket relay, the room store or the AI providers change.",
+      "trigger": "PostFileSave",
+      "matcher": "apps/server/src/(ws|rooms|ai)/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "pnpm exec vitest run --project server"
+      },
+      "timeout": 180
+    }
+  ]
+}

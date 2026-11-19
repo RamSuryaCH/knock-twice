@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Docs sync for configuration",
+      "description": "Keeps the README environment table and .env.example in step with the zod config schema.",
+      "trigger": "PostFileSave",
+      "matcher": "(apps/server/src/config\\.ts|\\.env\\.example|render\\.yaml|fly\\.toml)$",
+      "action": {
+        "type": "agent",
+        "prompt": "Server configuration or deploy config changed. Compare the variables parsed in apps/server/src/config.ts with .env.example, the Environment variables table in README.md, render.yaml and fly.toml. Add, remove or correct entries so names, defaults and descriptions match the code exactly. Never put a real secret value in any file. Keep the writing rules in .kiro/steering/writing-style.md."
+      }
+    }
+  ]
+}

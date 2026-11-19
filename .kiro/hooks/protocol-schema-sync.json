@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Protocol schema sync",
+      "description": "When a protocol schema changes, make sure both ends of the wire and the spec still agree.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/protocol/src/.*\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file in packages/protocol/src changed. 1) List every frame or REST schema that was added, removed or changed. 2) Check apps/server/src/ws/handler.ts and apps/server/src/http/routes.ts handle each changed server-bound shape, and apps/web/src/net/RoomClient.ts and apps/web/src/net/api.ts handle each changed client-bound shape. 3) Confirm the change is backward compatible (new fields optional) or that the protocol version v was bumped. 4) Update .kiro/specs/pairing-protocol/requirements.md if behaviour changed. 5) Run pnpm -r build then pnpm exec vitest run --project protocol --project server --project web and report failures. Do not change unrelated code."
+      }
+    }
+  ]
+}

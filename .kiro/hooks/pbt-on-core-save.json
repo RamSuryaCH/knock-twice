@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run morse-core properties on save",
+      "description": "Runs the morse-core unit and fast-check property tests (250 runs per property) whenever an engine source file is saved, so a timing or decoder change that breaks an invariant is caught in seconds.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/morse-core/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "pnpm exec vitest run --project morse-core"
+      },
+      "timeout": 120
+    }
+  ]
+}

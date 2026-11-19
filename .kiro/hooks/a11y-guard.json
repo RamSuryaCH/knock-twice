@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Accessibility guard",
+      "description": "Reviews every saved React file against the accessibility steering, because the reader may be fully deafblind.",
+      "trigger": "PostFileSave",
+      "matcher": "apps/web/src/.*\\.tsx$",
+      "action": {
+        "type": "agent",
+        "prompt": "Review the React file that was just saved against .kiro/steering/accessibility.md. Check: every interactive element has an accessible name that matches its visible label; nothing is reachable only by pointer; decorative art from apps/web/src/visuals is aria-hidden; new motion respects useReducedMotion from apps/web/src/lib/motion.ts; any flashing goes through safeFlashIntervals; colours come from tokens.css; touch targets use --tap-target; status changes use a polite live region. Report each issue with the line and a concrete fix. If the file is a screen, also run pnpm exec vitest run --project web. Do not rewrite code that already passes."
+      }
+    }
+  ]
+}

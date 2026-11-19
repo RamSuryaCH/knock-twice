@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Prose and config guard",
+      "description": "Fails the turn when Markdown, JSON, YAML or TOML contains an em dash or emoji, or when JSON under .kiro does not parse.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "node scripts/check-prose.mjs"
+      },
+      "timeout": 30
+    }
+  ]
+}

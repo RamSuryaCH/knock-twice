@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "morse-haptics",
+  "version": "1.0.0",
+  "description": "Design Morse code vibration, tone and flash patterns that people can actually feel, and tune adaptive tap decoders for human rhythm. Built for Knock Twice, usable in any web app that calls navigator.vibrate.",
+  "author": {
+    "name": "Ram Surya Chelluboyina",
+    "url": "https://github.com/RamSuryaCH"
+  },
+  "keywords": ["morse", "haptics", "vibration", "navigator.vibrate", "tap decoder", "deafblind", "telegraph", "farnsworth", "wpm"],
+  "homepage": "https://github.com/RamSuryaCH/knock-twice",
+  "repository": "https://github.com/RamSuryaCH/knock-twice",
+  "license": "MIT"
+}

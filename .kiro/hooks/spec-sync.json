@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec task sync",
+      "description": "At the end of each agent turn, keeps tasks.md checkboxes honest against what was actually implemented and tested.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "If this turn changed files under packages/ or apps/, open .kiro/specs/knock-twice-core/tasks.md and .kiro/specs/pairing-protocol/tasks.md. Tick a task only if its code exists and its tests pass; untick any task whose code was removed. Keep the _Requirements: lines intact. If a change implements behaviour that no requirement covers, say so and propose an EARS criterion instead of silently adding code. If this turn changed nothing under packages/ or apps/, do nothing."
+      }
+    }
+  ]
+}

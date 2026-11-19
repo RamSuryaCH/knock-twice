@@ -1,0 +1,97 @@
+# Design: Pairing protocol
+
+## Overview
+
+The relay is split into a transport-independent hub
+(`apps/server/src/ws/handler.ts`, `RelayHub`) and a thin socket adapter
+(`apps/server/src/ws/server.ts`). State lives behind the async `RoomStore`
+interface (`apps/server/src/rooms/RoomStore.ts`), implemented in memory by
+`MemoryRoomStore`. The web client (`apps/web/src/net/RoomClient.ts`) is also
+transport agnostic, so both ends are tested with fakes and with a real socket.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    RC[RoomClient] -->|WebSocket| WS
+  end
+  subgraph Server [apps/server]
+    WS[ws/server.ts: upgrade, origin, per-IP cap, heartbeat] --> Hub[ws/handler.ts: RelayHub]
+    Hub --> Parse[protocol parseClientMessage]
+    Hub --> Bucket[KeyedRateLimiter]
+    Hub --> Store[(MemoryRoomStore)]
+    Hub --> AI[ResilientProvider]
+    Hub --> Encode[morse-core encode]
+  end
+```
+
+## Join and resume
+
+```mermaid
+sequenceDiagram
+  participant Sp as Speaker
+  participant R as RelayHub
+  participant St as RoomStore
+  participant Tp as Tapper
+  Sp->>R: room.create {role: speaker}
+  R->>St: create() code ABC234
+  R-->>Sp: room.created {code, resumeToken}
+  Tp->>R: room.join {code, role: tapper}
+  R->>St: join(code, tapper)
+  R-->>Tp: room.joined {peers: [speaker], resumeToken}
+  R-->>Sp: peer.joined {role: tapper}
+  Note over Tp: network drops, seat held 120 s
+  Sp->>R: msg.text {id: m1}
+  R-->>Sp: msg.ack {id: m1}
+  R->>St: append to ring buffer
+  Tp->>R: room.join {code, role: tapper, resumeToken}
+  R->>St: resume, rotate token
+  R-->>Tp: room.joined {resumed: true, resumeToken}
+  R-->>Tp: msg.deliver {id: m1}
+```
+
+## Client state machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> connecting
+  connecting --> joined: room.joined
+  connecting --> backoff: close or error
+  joined --> backoff: close
+  backoff --> connecting: timer 400ms x 2^n, max 15s, jitter
+  connecting --> failed: ROOM_NOT_FOUND, ROOM_FULL, UNSUPPORTED_VERSION, close 4001
+  joined --> [*]: room.leave
+  failed --> [*]
+```
+
+## Data model
+
+| Entity | Fields |
+|--------|--------|
+| Room | `code`, `createdAt`, `expiresAt` (sliding), `seats.speaker`, `seats.tapper`, `buffer` (max 50), `seen` (from:id de-dup) |
+| Seat | `role`, `connectionId`, `resumeToken`, `awaySince`, `deliveredSeq`, `settings` |
+| Frame | `{ v: 1, type, reqId?, ...payload }`, strict |
+
+## Error handling
+
+All errors are `error { code, message }` frames with codes from `ERROR_CODES`
+(`BAD_REQUEST`, `UNSUPPORTED_VERSION`, `PAYLOAD_TOO_LARGE`, `ROOM_NOT_FOUND`,
+`ROOM_FULL`, `ROLE_TAKEN`, `NOT_IN_ROOM`, `RATE_LIMITED`, `NOT_FOUND`,
+`UNAVAILABLE`, `INTERNAL`). Only terminal errors close the socket.
+
+## Testing strategy
+
+| Test | File | Requirements |
+|------|------|--------------|
+| Room store units (codes, seats, TTL, resume, buffer) | `apps/server/tests/unit/room-store.test.ts` | R1, R2.4, R3.1 to R3.3 |
+| Real socket integration (pair, deliver exact morse, compression, ROOM_FULL, typed errors, rate limit, resume replay, origin 403) | `apps/server/tests/integration/ws.test.ts` | R1 to R4 |
+| Random frame sequences never crash the hub; every msg.text acked once; in-order delivery | `apps/server/tests/property/relay.property.test.ts` | R2.1, R2.3, R4.1 |
+| Client validation, de-dup, backoff, outbox, terminal errors | `apps/web/tests/room-client.test.ts` | R3.5, R3.6, R4.7 |
+| Two browser pages pair and talk | `apps/web/e2e/smoke.mjs` | R1.3, R2.1, R2.2 |
+
+## Security
+
+Codes are short, so security does not rely on them alone: rooms expire, a seat
+is held by its resume token, and both seats full means nobody else can join.
+Resume tokens are compared in constant time and rotated on use.

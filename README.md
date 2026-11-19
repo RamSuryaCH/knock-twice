@@ -1,0 +1,237 @@
+# Knock Twice
+
+**Knock twice if you can hear me.** A two-way conversation bridge for deafblind
+people, built from a dead technology: the telegraph.
+
+Speech goes in. Morse comes out as vibration. Taps come back as a voice.
+
+- Live app: `[LIVE_URL]` (placeholder until deployed)
+- Demo video (under 3 minutes): `[YOUTUBE_URL]` (placeholder)
+- Built for Kiroween 2026, category **Resurrection**, by Ram Surya Chelluboyina
+  ([@RamSuryaCH](https://github.com/RamSuryaCH)), a solo student entrant from India.
+
+![Landing page: a candlelit seance table with a spirit board and telegraph key](docs/screenshots/01-landing.png)
+
+## Why
+
+Many deafblind people already talk by Morse or finger spelling tapped onto a
+palm. That only works when the other person is in the room and knows the code.
+Phones can vibrate, listen and speak, yet almost nothing uses them to carry
+touch-based conversation.
+
+India sent its last telegram on 14 July 2013 after 163 years. Knock Twice brings
+the telegraph back for the people who never stopped needing it, and dresses it
+as a Victorian seance, because the seance was always a story about knocking to
+be heard. In 1848 the Fox sisters claimed spirits rapped answers to their
+questions. The spirits were a hoax. The need to be heard was real.
+
+## What it does
+
+| The speaker | The reader |
+|-------------|------------|
+| Talks (English or Hindi) or types | Feels each letter as vibration, with optional tone and flash |
+| Sees the sentence shortened to telegram style, "Are you okay?" becomes "R U OK?" | Gets the message in about half the time |
+| Hears the reply spoken aloud | Taps anywhere on the screen, at their own rhythm |
+
+- **Adaptive tap decoder.** No fixed speed. It learns the reader's unit from
+  their own taps and keeps adapting from 5 to 30 WPM with 20 percent jitter
+  (proved by property tests). Long hold sends, 8 dots erase, swipe right accepts
+  a suggested word, swipe left erases.
+- **Reader shortcuts.** One code each for YES, NO, HELP, WATER, LOVE, PAIN and
+  REPEAT.
+- **AI telegram compression** with Amazon Bedrock (Nova Micro via the Converse
+  API) and a deterministic on-device fallback that is always available. The
+  model output is validated: it must be shorter, non-blank and fully encodable,
+  or the fallback is used.
+- **Four ways to use it:** a 60 second judge tour, a five lesson tutorial, face
+  to face on one phone, or two phones paired by room code or QR.
+- **Works offline** (service worker) except pairing. No account. No tracking.
+- **Accessible by design:** WCAG 2.2 AA with zero axe-core violations on every
+  route in both themes, full keyboard tap pad, reduced motion, high contrast,
+  and a seizure-safe flash limiter (at most 3 flashes per second, off by default).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Judge tour feeling R U OK](docs/screenshots/03-tour-feel.png) | ![Tour complete with the spoken reply](docs/screenshots/04-tour-done.png) |
+| ![Tutorial lesson](docs/screenshots/02-tutorial.png) | ![Face to face mode on one device](docs/screenshots/05-face-to-face.png) |
+| ![Paired speaker view](docs/screenshots/08-paired-speaker.png) | ![Paired tapper view on a phone](docs/screenshots/09-paired-tapper.png) |
+| ![Settings](docs/screenshots/06-settings.png) | ![High contrast theme](docs/screenshots/10-high-contrast.png) |
+
+## Try it in 60 seconds
+
+1. Open `/tour`. A voice says "Are you okay?".
+2. Watch it shrink to "R U OK?" and feel it (or hear it) keyed at 16 WPM.
+3. Tap `YES` with the Space bar, or press "Let the spirits knock".
+4. Hear the reply spoken back.
+
+Then try `/tutorial` (E, T, SOS, HI, YES) or `/face` on a phone.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser [apps/web: React 19 PWA]
+    Speech[SpeechInput] --> Composer
+    Composer --> RoomClient
+    TapPad --> TapController --> Decoder[morse-core AdaptiveDecoder]
+    RoomClient --> Scheduler
+    Scheduler --> Haptic & Audio & Flash & Board[Spirit board]
+  end
+  subgraph Server [apps/server: one Node container]
+    Static[Static web app]
+    REST["/api/health, /api/compress, /api/predict, /api/rooms"]
+    WS["/ws RelayHub"] --> Rooms[(MemoryRoomStore)]
+    REST --> AI[ResilientProvider]
+    WS --> AI
+    AI --> Fallback[morse-core compress]
+  end
+  AI -. optional .-> Bedrock[Amazon Bedrock Converse]
+  RoomClient <-->|WSS| WS
+  Composer -->|HTTPS| REST
+```
+
+| Workspace | What it is |
+|-----------|-----------|
+| `packages/morse-core` | Pure TypeScript Morse engine: alphabet, codec, timing, adaptive decoder, prediction, compression. Zero dependencies. |
+| `packages/protocol` | zod schemas for every WebSocket frame and REST body, plus never-throwing parsers. |
+| `apps/server` | Hono and ws relay, REST API, AI providers with SigV4, rate limits, security headers, static hosting. Bundled to one file by esbuild. |
+| `apps/web` | React 19 and Vite PWA: tap pad, one-clock output scheduler, spirit board visuals, tutorial, tour, pairing. |
+
+The full design, with C4 and sequence diagrams, is in
+[`.kiro/specs/knock-twice-core/design.md`](.kiro/specs/knock-twice-core/design.md).
+
+## Quick start
+
+Requirements: Node 22 and pnpm 10 (`corepack enable`). Every dependency is
+pinned to an exact version and locked in `pnpm-lock.yaml`.
+
+```bash
+git clone https://github.com/RamSuryaCH/knock-twice.git
+cd knock-twice
+pnpm install            # standard setup from the npm registry
+pnpm -r build           # builds morse-core and protocol first
+pnpm dev                # server on http://localhost:8787, web on http://localhost:5173
+```
+
+Open http://localhost:5173. Vite proxies `/api` and `/ws` to the server.
+
+Production on one port:
+
+```bash
+pnpm -r build
+NODE_ENV=production node apps/server/dist/index.js
+# open http://localhost:8787 and check http://localhost:8787/api/health
+```
+
+## Tests
+
+```bash
+pnpm -r typecheck
+pnpm test                                    # 250 tests in 23 files
+pnpm exec vitest run --project morse-core    # or protocol, server, web
+```
+
+| Project | Tests | Highlights |
+|---------|-------|-----------|
+| morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
+| protocol | 30 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
+| server | 84 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, real socket pairing, resume and replay, rate limits, 3 relay properties over random frame sequences |
+| web | 52 | QR encoder, scheduler and flash safety, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
+
+Browser smoke test with axe-core (18 checks, including two pages pairing and
+talking):
+
+```bash
+pnpm -r build
+NODE_ENV=production PORT=8799 node apps/server/dist/index.js &
+BASE_URL=http://localhost:8799 node apps/web/e2e/smoke.mjs
+```
+
+On macOS sandboxes where headless Chromium cannot spawn child processes, add
+`KT_PW_SINGLE_PROCESS=1`.
+
+## Environment variables
+
+All optional. Validated in `apps/server/src/config.ts`. See `.env.example`.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `NODE_ENV` | `development` | `production` enables HSTS and strict origin checks |
+| `PORT` | `8787` | HTTP and WebSocket port |
+| `HOST` | `0.0.0.0` | Bind address |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `silent` |
+| `ALLOWED_ORIGINS` | empty | Comma-separated exact origins allowed cross-origin. Empty: same origin in production, any in development |
+| `TRUST_PROXY` | `false` | Read client IP from proxy headers (set `true` on Render or Fly) |
+| `ROOM_TTL_MINUTES` | `60` | Sliding room lifetime |
+| `MAX_ROOMS` | `1000` | Room cap, then 503 |
+| `MAX_CONNECTIONS_PER_IP` | `20` | Socket cap per IP, then 429 |
+| `WEB_DIST_DIR` | `apps/web/dist` | Built web app directory (`/app/web` in Docker) |
+| `AI_PROVIDER` | `fallback` | `fallback` (on-device rules, free) or `bedrock` |
+| `AI_TIMEOUT_MS` | `2500` | Bedrock timeout before fallback |
+| `AWS_REGION` | `us-east-1` | Bedrock region |
+| `BEDROCK_MODEL_ID` | `amazon.nova-micro-v1:0` | Converse model id |
+| `AWS_BEARER_TOKEN_BEDROCK` | empty | Bedrock API key (used first if set) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | empty | IAM credentials for SigV4 |
+
+With `AI_PROVIDER=bedrock` and no credentials, the server logs a warning and
+uses the fallback. Shared config profiles and instance roles are not read; use
+environment keys or a Bedrock API key.
+
+## Deploy
+
+Knock Twice is one container: the server serves the web app, the REST API and
+the WebSocket relay. Rooms live in memory, so run **exactly one instance**.
+Vercel and other serverless hosts cannot hold WebSocket connections, so the
+container path is the recommended one.
+
+**Docker** (any host):
+
+```bash
+docker build -t knock-twice .
+docker run -p 8787:8787 -e NODE_ENV=production knock-twice
+```
+
+**Render** (Blueprint in `render.yaml`): push to GitHub, then in Render choose
+New, Blueprint, pick the repository, and apply. Health check is `/api/health`.
+To enable Bedrock, set `AI_PROVIDER=bedrock` and `AWS_BEARER_TOKEN_BEDROCK` in
+the dashboard.
+
+**Fly.io** (`fly.toml`, Mumbai region `bom`):
+
+```bash
+fly launch --copy-config --no-deploy
+fly deploy
+fly scale count 1
+# optional: fly secrets set AI_PROVIDER=bedrock AWS_BEARER_TOKEN_BEDROCK=[your-key]
+```
+
+Step by step notes, including how to verify a deploy, are in
+[`docs/deploy.md`](docs/deploy.md).
+
+## Accessibility statement
+
+The reader may have no sight and no hearing, so accessibility is the product,
+not a feature. Every route passes axe-core with WCAG 2.0, 2.1 and 2.2 AA tags
+and zero violations in both the default and high contrast themes. The tap pad
+works with touch, mouse and keyboard. Focus moves to each page heading, a skip
+link comes first, decorative art is hidden from assistive technology, and
+motion stops under reduced motion. Flash is off by default, needs an
+acknowledged warning, and is limited to 3 flashes per second.
+
+Known limits: iOS Safari has no vibration API, so iPhone readers get tone and
+flash only. Speech recognition depends on the browser. The app has not yet been
+tested with deafblind users; that is the next step.
+
+## Built with Kiro
+
+Specs, steering, hooks, custom agents, MCP and a custom power live in
+[`.kiro/`](.kiro). How each one was used is written up in
+[`KIRO_USAGE.md`](KIRO_USAGE.md).
+
+## License and credits
+
+MIT, see [`LICENSE`](LICENSE). Fonts are SIL OFL 1.1 and self-hosted; all art
+is hand-written SVG and canvas; all sound is synthesized. Details in
+[`docs/CREDITS.md`](docs/CREDITS.md).
