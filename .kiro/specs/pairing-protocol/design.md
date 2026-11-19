@@ -45,11 +45,14 @@ sequenceDiagram
   Sp->>R: msg.text {id: m1}
   R->>St: recall(m1): new, so compress once
   R->>St: append to ring buffer
-  R-->>Sp: msg.ack {id: m1, text: delivered form}
+  R-->>Sp: msg.ack {id: m1, text: delivered form, pending: true}
   Tp->>R: room.join {code, role: tapper, resumeToken}
   R->>St: resume, rotate token
   R-->>Tp: room.joined {resumed: true, resumeToken}
   R-->>Tp: msg.deliver {id: m1}
+  R->>St: markDelivered queues a notice for the speaker
+  R-->>Sp: msg.status {updates: [{id: m1, status: delivered}]}
+  Note over Tp,St: if the grace had run out first, vacate deletes m1,<br/>and the speaker gets msg.status expired and peer.left vacated
 ```
 
 ## Client state machine
@@ -70,7 +73,7 @@ stateDiagram-v2
 
 | Entity | Fields |
 |--------|--------|
-| Room | `code`, `createdAt`, `expiresAt` (sliding), `seats.speaker`, `seats.tapper`, `buffer` (max 50; entries addressed to a role are dropped when that seat is freed), `seen` (from:id de-dup) |
+| Room | `code`, `createdAt`, `expiresAt` (sliding), `seats.speaker`, `seats.tapper`, `buffer` (max 50; entries addressed to a role are dropped when that seat is freed), `seen` (from:id de-dup), `held` (seqs recorded while the recipient had no connection), `notices` (per seat: `status` delivered or expired, `vacated`; drained by the relay into `msg.status` and `peer.left`) |
 | Seat | `role`, `connectionId`, `resumeToken`, `awaySince`, `deliveredSeq`, `settings` |
 | Frame | `{ v: 1, type, reqId?, ...payload }`, strict |
 

@@ -124,7 +124,7 @@ Kiro specs treat correctness properties as first-class. This repo has 30
 fast-check properties across the engine (15 at 250 runs), the protocol (12 at
 300 runs) and the relay (3: random frame sequences never crash the hub, every
 message acked exactly once and delivered in order, and the same against a real
-socket). The full suite is 271 tests and runs in under 2 seconds.
+socket). The full suite is 290 tests and runs in under 2 seconds.
 
 ## What I would do differently
 

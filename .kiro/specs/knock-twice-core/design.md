@@ -100,7 +100,7 @@ sequenceDiagram
     AI-->>R: "R U OK?" (Bedrock or fallback, validated)
   end
   R->>R: morse = encode(text) from morse-core
-  R-->>S: msg.ack {id, text} (the delivered form, shown in the speaker's thread)
+  R-->>S: msg.ack {id, text, pending?} (the delivered form; pending while the reader is away)
   R-->>T: msg.deliver {id, text, morse, original, from, at}
   T->>T: Scheduler.enqueue: messages play in order, 1.5 s apart, never cut off
 ```
@@ -163,7 +163,7 @@ From `packages/protocol` (all strict, `v: 1`, optional `reqId`):
 | Direction | Frames |
 |-----------|--------|
 | Client to server | `room.create`, `room.join`, `room.leave`, `msg.text`, `msg.tapping`, `settings.sync`, `ping` |
-| Server to client | `room.created`, `room.joined`, `peer.joined`, `peer.left`, `peer.tapping`, `peer.settings`, `msg.deliver`, `msg.ack`, `error`, `pong` |
+| Server to client | `room.created`, `room.joined`, `peer.joined`, `peer.left`, `peer.tapping`, `peer.settings`, `msg.deliver`, `msg.ack`, `msg.status`, `error`, `pong` |
 
 REST bodies use `{ data }` on success and `{ errors: [{ code, message, field? }] }`
 on failure. Settings are a zod schema with per-field `.catch` repair in

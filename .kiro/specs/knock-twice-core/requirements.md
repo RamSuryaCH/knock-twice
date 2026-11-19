@@ -121,12 +121,17 @@ seconds and use the fallback (circuit breaker).
 device with morse-core within 3.5 seconds.
 5.7 WHERE the recipient chose compression `off` or the text came from taps THE
 SYSTEM SHALL deliver the text unchanged.
-5.8 IF a model compression has fewer negations (NOT, NO, NEVER, DON'T, CAN'T and
-similar) than the input, or loses or changes any digit sequence of the input,
-THEN THE SYSTEM SHALL reject it and use the deterministic result.
+5.8 IF a model compression has a different number of negations (NOT, NO,
+NEVER, DON'T, CAN'T and similar) than the input, or its digit sequences are not
+exactly those of the input (one lost, changed or added), THEN THE SYSTEM SHALL
+reject it and use the deterministic result.
 5.9 THE SYSTEM SHALL charge every model call, from `/api/compress` or from the
 relay, to one per-IP budget, and WHEN that budget is spent THE SYSTEM SHALL
 compress with the deterministic rules instead of calling the model.
+5.10 WHEN the model's compression of the same text with the same mode and
+Q-code setting was accepted in the last 10 minutes THE SYSTEM SHALL reuse it
+without a model call or a budget charge, so a previewed draft is delivered
+exactly as previewed.
 
 ## R6. Speech in and speech out
 

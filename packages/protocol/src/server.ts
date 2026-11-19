@@ -49,10 +49,16 @@ export const PeerJoinedSchema = z.strictObject({
   role: RoleSchema,
 });
 
+/**
+ * The other participant's connection dropped. `vacated` is true when their
+ * seat was freed (they left, or the reconnect grace ran out): their shared
+ * settings no longer apply and the relay uses the defaults for that role.
+ */
 export const PeerLeftSchema = z.strictObject({
   ...base,
   type: z.literal('peer.left'),
   role: RoleSchema,
+  vacated: z.boolean().optional(),
 });
 
 /** The other participant started or stopped composing. */
@@ -90,7 +96,9 @@ export const MsgDeliverSchema = z.strictObject({
 /**
  * The server accepted and relayed message `id`. `text` is the form the
  * other participant receives (after relay compression), so the sender can
- * see exactly what will be felt.
+ * see exactly what will be felt. `pending` is true when the other
+ * participant is not connected: the message is held for them, and a later
+ * `msg.status` says whether it reached them or was dropped.
  */
 export const MsgAckSchema = z.strictObject({
   ...base,
@@ -98,6 +106,27 @@ export const MsgAckSchema = z.strictObject({
   id: MessageIdSchema,
   at: TimestampSchema,
   text: MessageTextSchema.optional(),
+  pending: z.boolean().optional(),
+});
+
+export const DELIVERY_STATUSES = ['delivered', 'expired'] as const;
+export const DeliveryStatusSchema = z.enum(DELIVERY_STATUSES);
+
+/** Most status updates in one frame (the room history holds 50 messages). */
+export const MAX_STATUS_UPDATES = 100;
+
+/**
+ * What happened to messages that were held for an absent participant:
+ * `delivered` once they reconnect and receive them, `expired` when their
+ * seat was freed first and the held messages were deleted unread.
+ */
+export const MsgStatusSchema = z.strictObject({
+  ...base,
+  type: z.literal('msg.status'),
+  updates: z
+    .array(z.strictObject({ id: MessageIdSchema, status: DeliveryStatusSchema }))
+    .min(1)
+    .max(MAX_STATUS_UPDATES),
 });
 
 export const ErrorMessageSchema = z.strictObject({
@@ -123,6 +152,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   PeerSettingsSchema,
   MsgDeliverSchema,
   MsgAckSchema,
+  MsgStatusSchema,
   ErrorMessageSchema,
   PongSchema,
 ]);
@@ -135,6 +165,8 @@ export type PeerTapping = z.infer<typeof PeerTappingSchema>;
 export type PeerSettings = z.infer<typeof PeerSettingsSchema>;
 export type MsgDeliver = z.infer<typeof MsgDeliverSchema>;
 export type MsgAck = z.infer<typeof MsgAckSchema>;
+export type DeliveryStatus = z.infer<typeof DeliveryStatusSchema>;
+export type MsgStatus = z.infer<typeof MsgStatusSchema>;
 export type ErrorMessage = z.infer<typeof ErrorMessageSchema>;
 export type Pong = z.infer<typeof PongSchema>;
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;
@@ -149,6 +181,7 @@ export const SERVER_MESSAGE_TYPES: readonly ServerMessageType[] = [
   'peer.settings',
   'msg.deliver',
   'msg.ack',
+  'msg.status',
   'error',
   'pong',
 ];

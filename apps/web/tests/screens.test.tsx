@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { matchPath, setServerLocation } from '../src/lib/router';
 import { DEFAULT_APP_SETTINGS, parseSettings, protocolSettings, timingFor } from '../src/lib/settings';
-import { readerDelivery } from '../src/screens/Room';
+import { readerDelivery, readerFocus } from '../src/screens/Room';
+import { deliveryLabel } from '../src/components/Thread';
+import { IDLE_VIEW, reduce, type PlayerView } from '../src/output/player';
+import { Scheduler, type PlaybackEvent } from '../src/output/Scheduler';
+import { FakeClock } from './fake-clock';
 import { SettingsPatchSchema } from '@knock-twice/protocol';
 
 function render(path: string): string {
@@ -97,5 +101,38 @@ describe('router and settings', () => {
       wpm: 8,
     });
     expect(readerDelivery({ compression: 'off' }).compression).toBe('off');
+  });
+
+  it('labels our messages by what happened to them', () => {
+    expect(deliveryLabel({ from: 'speaker' })).toBeNull();
+    expect(deliveryLabel({ from: 'speaker', acked: false })).toBe('Sending');
+    expect(deliveryLabel({ from: 'speaker', acked: true })).toBe('Delivered');
+    expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'waiting' })).toBe('Waiting for the reader');
+    expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'expired' })).toBe('Not delivered: the reader left');
+    expect(deliveryLabel({ from: 'tapper', acked: true, delivery: 'waiting' })).toBe('Waiting for the speaker');
+  });
+
+  it("the reader's screen and replay follow the message being felt, not the newest arrival", () => {
+    const clock = new FakeClock();
+    const scheduler = new Scheduler(clock, []);
+    let view: PlayerView = IDLE_VIEW;
+    const starts: string[] = [];
+    const onEvent = (e: PlaybackEvent): void => {
+      view = reduce(view, e);
+      if (e.type === 'start') starts.push(e.plan.normalized);
+    };
+    const options = { timing: { wpm: 20 }, channels: [], onEvent };
+    expect(readerFocus(view)).toBeNull();
+    void scheduler.enqueue('hello', options);
+    void scheduler.enqueue('SOS', options);
+    void scheduler.enqueue('YES', options);
+    clock.advance(100);
+    expect(readerFocus(view)).toEqual({ label: 'Now feeling', text: 'HELLO' });
+    // "Feel it again" replays what the screen shows, once.
+    const focus = readerFocus(view);
+    if (focus !== null) scheduler.play(focus.text, options);
+    clock.advance(60_000);
+    expect(starts).toEqual(['HELLO', 'HELLO', 'SOS', 'YES']);
+    expect(readerFocus(view)).toEqual({ label: 'Last felt', text: 'YES' });
   });
 });

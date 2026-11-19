@@ -139,6 +139,26 @@ describe('Scheduler', () => {
     expect(starts).toEqual(['HELLO', 'SOS', 'HELLO']);
   });
 
+  it('replaying the queued message that is playing restarts it once, not twice', async () => {
+    const clock = new FakeClock();
+    const scheduler = new Scheduler(clock, [recorder('audio')]);
+    const starts: string[] = [];
+    const onEvent = (e: PlaybackEvent): void => {
+      if (e.type === 'start') starts.push(e.plan.normalized);
+    };
+    const a = scheduler.enqueue('hello', { timing: at20, channels: ['audio'], onEvent });
+    const b = scheduler.enqueue('SOS', { timing: at20, channels: ['audio'], onEvent });
+    clock.advance(100);
+    // "Feel it again" on the message being felt (the view shows it normalized).
+    const replay = scheduler.play('HELLO', { timing: at20, channels: ['audio'], onEvent });
+    expect(scheduler.pending).toBe(1);
+    clock.advance(60_000);
+    await expect(replay.done).resolves.toBe('finished');
+    await expect(a).resolves.toBe('cancelled');
+    await expect(b).resolves.toBe('finished');
+    expect(starts).toEqual(['HELLO', 'HELLO', 'SOS']);
+  });
+
   it('cancel stops the message playing and drops the queue', async () => {
     const clock = new FakeClock();
     const scheduler = new Scheduler(clock, [recorder('audio')]);

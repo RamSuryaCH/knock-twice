@@ -54,9 +54,12 @@ ring buffer and deliver missed messages when that seat joins or resumes.
 and forward `peer.settings`.
 2.7 WHEN messages arrive on the reader's device THE web app SHALL play them in
 arrival order with a 1.5 second pause between them, never letting one cancel
-another, and SHALL show how many are waiting. WHEN the reader asks to feel a
-message again THE web app SHALL interrupt the current one and replay it in full
-afterwards.
+another, and SHALL show how many are waiting. THE reader's screen SHALL show,
+and "Feel it again" SHALL replay, the message being felt (or the last one
+felt), not the newest arrival. WHEN the reader asks to feel a different
+message THE web app SHALL interrupt the current one and replay the interrupted
+one in full afterwards; IF the replay is of the message being felt THEN THE
+web app SHALL restart it once and not play it again afterwards.
 2.8 IF the reader's page has not had a user gesture yet (vibration would be
 ignored) THEN THE web app SHALL hold incoming messages and offer a control that
 starts them.
@@ -65,6 +68,18 @@ lock, request it again when the page becomes visible, and offer a keyboard
 reachable "Leave room" control.
 2.10 WHEN the speaker composes in a room THE web app SHALL preview compression
 with the reader's shared delivery settings, which the relay applies.
+2.11 IF the other seat has no connection when a message is relayed THEN THE
+SYSTEM SHALL ack it with `pending: true`, and SHALL later send the sender
+`msg.status` with `delivered` when that seat receives it, or `expired` when the
+seat is freed (or the message leaves the 50 message buffer) before it is
+received. THE web app SHALL label the message "Waiting for the reader",
+"Delivered" or "Not delivered" accordingly, and a late duplicate ack SHALL NOT
+change "Not delivered" back.
+2.12 WHEN a seat is freed THE SYSTEM SHALL send the other seat `peer.left` with
+`vacated: true` (at once for an explicit leave, at the next sweep, within 30
+seconds, when the grace runs out), and THE web app SHALL then forget that
+seat's shared settings. A plain `peer.left` (connection dropped, seat held)
+SHALL keep them, because the relay still applies them.
 
 ## R3. Reconnect and resume
 

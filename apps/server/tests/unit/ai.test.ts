@@ -69,6 +69,18 @@ describe('validation of model output', () => {
     expect(validateCompression({ text: 'ROOM 12 AT 3', applied: [] }, 'GO TO ROOM 12 AT 3 PM')).not.toBeNull();
   });
 
+  it('rejects a compression that adds a negation', () => {
+    expect(validateCompression({ text: 'NO OK', applied: [] }, 'I AM OK')).toBeNull();
+    expect(validateCompression({ text: 'NOT NOT OK', applied: [] }, 'I AM NOT OK NOW')).toBeNull();
+    expect(validateCompression({ text: 'CANNOT COME', applied: [] }, "I CAN'T COME TODAY")).not.toBeNull();
+  });
+
+  it('rejects a compression that invents a number', () => {
+    expect(validateCompression({ text: 'NEED 3 PILLS', applied: [] }, 'NEED TWO PILLS')).toBeNull();
+    expect(validateCompression({ text: 'NEED 2 PILLS', applied: [] }, 'I NEED TWO PILLS')).toBeNull();
+    expect(validateCompression({ text: 'ROOM 12 AT 12', applied: [] }, 'GO TO ROOM 12 AT NOON')).toBeNull();
+  });
+
   it('counts negations without matching ordinary words', () => {
     expect(countNegations("I CAN'T AND WON'T, NO")).toBe(3);
     expect(countNegations('I WANT TO PAINT THE TENT')).toBe(0);
@@ -132,9 +144,59 @@ describe('ResilientProvider', () => {
   it('skips the model when the caller has no budget left', async () => {
     const compress = vi.fn(async () => ({ text: 'PLS COME', applied: [] }));
     const r = new ResilientProvider(fakeProvider({ compress }), fallback, { timeoutMs: 500 }, silentLogger);
-    const out = await r.compress('could you please come', opts, { useModel: false });
+    const out = await r.compress('could you please come', opts, { budget: () => false });
     expect(out.provider).toBe('fallback');
     expect(compress).not.toHaveBeenCalled();
+  });
+
+  it('reuses a cached model compression without calling the model or the budget again', async () => {
+    const compress = vi.fn(async () => ({ text: 'PLS COME', applied: ['ai:bedrock:standard'] }));
+    const budget = vi.fn(() => true);
+    const r = new ResilientProvider(fakeProvider({ compress }), fallback, { timeoutMs: 500 }, silentLogger);
+    // The preview (no budget hook, like POST /api/compress) fills the cache...
+    const preview = await r.compress('please come', opts);
+    // ...and the delivery of the same draft reuses it, even with the budget spent.
+    const delivery = await r.compress('please come', opts, { budget: () => false });
+    expect(delivery).toEqual(preview);
+    expect(delivery.provider).toBe('bedrock');
+    expect(compress).toHaveBeenCalledTimes(1);
+    // Other settings are a different cache entry and do spend budget.
+    await r.compress('please come', { mode: 'telegraphese', qCodes: false }, { budget });
+    expect(budget).toHaveBeenCalledTimes(1);
+    expect(compress).toHaveBeenCalledTimes(2);
+  });
+
+  it('expires cached compressions after the TTL and never caches fallbacks', async () => {
+    const clock = new ManualClock();
+    const compress = vi.fn(async () => ({ text: 'PLS COME', applied: [] }));
+    const r = new ResilientProvider(
+      fakeProvider({ compress }),
+      fallback,
+      { timeoutMs: 500, cacheTtlMs: 1000, now: clock.now },
+      silentLogger,
+    );
+    await r.compress('please come', opts);
+    clock.advance(1001);
+    await r.compress('please come', opts);
+    expect(compress).toHaveBeenCalledTimes(2);
+    // A budget refusal answers from the rules and leaves nothing behind.
+    const spent = await r.compress('could you please wait', opts, { budget: () => false });
+    expect(spent.provider).toBe('fallback');
+    await r.compress('could you please wait', opts);
+    expect(compress).toHaveBeenCalledTimes(3);
+  });
+
+  it('evicts the oldest cached compression when full', async () => {
+    const compress = vi.fn(async (t: string) => ({ text: t.toUpperCase().slice(0, 4), applied: [] }));
+    const r = new ResilientProvider(fakeProvider({ compress }), fallback, { timeoutMs: 500, cacheSize: 2 }, silentLogger);
+    await r.compress('aaaa one', opts);
+    await r.compress('bbbb two', opts);
+    await r.compress('cccc six', opts);
+    await r.compress('cccc six', opts);
+    await r.compress('bbbb two', opts);
+    expect(compress).toHaveBeenCalledTimes(3);
+    await r.compress('aaaa one', opts);
+    expect(compress).toHaveBeenCalledTimes(4);
   });
 
   it('falls back to the rules when the model drops a NOT', async () => {

@@ -46,7 +46,7 @@ class MemoryStore implements KeyValueStore {
 
 const TOKEN = 'tok_abcdefghijklmnop1234';
 
-function setup(code?: string, role: 'speaker' | 'tapper' = 'speaker') {
+function setup(code?: string, role: 'speaker' | 'tapper' = 'speaker', random: () => number = () => 0.5) {
   const clock = new FakeClock();
   const sockets: FakeSocket[] = [];
   const storage = new MemoryStore();
@@ -62,7 +62,7 @@ function setup(code?: string, role: 'speaker' | 'tapper' = 'speaker') {
     },
     clock,
     storage,
-    random: () => 0.5,
+    random,
     settings: { wpm: 12 },
     onMessage: (m) => delivered.push(m.text),
   });
@@ -132,6 +132,46 @@ describe('RoomClient', () => {
     const sent = client.sendText('Could you please wait', 'typed');
     last().receive({ v: 1, type: 'msg.ack', id: sent.id, at: 9, text: 'PLS WAIT' });
     expect(client.getSnapshot().messages[0]).toMatchObject({ acked: true, text: 'PLS WAIT', original: 'Could you please wait' });
+  });
+
+  it('tracks held messages from waiting to delivered or expired, and never revives an expired one', () => {
+    let n = 0;
+    const { client, last } = setup('ABC234', 'speaker', () => ((n += 0.137) % 1));
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1 });
+    const a = client.sendText('ARE YOU THERE', 'typed');
+    const b = client.sendText('CALL ME', 'typed');
+    last().receive({ v: 1, type: 'msg.ack', id: a.id, at: 2, text: 'ARE YOU THERE', pending: true });
+    last().receive({ v: 1, type: 'msg.ack', id: b.id, at: 2, text: 'CALL ME', pending: true });
+    const delivery = (): Array<string | undefined> => client.getSnapshot().messages.map((m) => m.delivery);
+    expect(delivery()).toEqual(['waiting', 'waiting']);
+    last().receive({ v: 1, type: 'msg.status', updates: [{ id: a.id, status: 'delivered' }] });
+    last().receive({ v: 1, type: 'msg.status', updates: [{ id: b.id, status: 'expired' }] });
+    expect(delivery()).toEqual(['delivered', 'expired']);
+    // A late duplicate ack (outbox resend) must not turn "Not delivered" back into "Delivered".
+    last().receive({ v: 1, type: 'msg.ack', id: b.id, at: 3 });
+    expect(delivery()).toEqual(['delivered', 'expired']);
+  });
+
+  it('acks to a present reader as delivered', () => {
+    const { client, last } = setup('ABC234');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker', 'tapper'], expiresAt: 1 });
+    const sent = client.sendText('HI', 'typed');
+    last().receive({ v: 1, type: 'msg.ack', id: sent.id, at: 2, text: 'HI' });
+    expect(client.getSnapshot().messages[0]?.delivery).toBe('delivered');
+  });
+
+  it("forgets the reader's settings when their seat is freed, but not when they only drop", () => {
+    const { client, last } = setup('ABC234');
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker', 'tapper'], expiresAt: 1 });
+    last().receive({ v: 1, type: 'peer.settings', from: 'tapper', settings: { compression: 'off', wpm: 8 } });
+    // A dropped connection keeps the seat, and the relay still uses its settings.
+    last().receive({ v: 1, type: 'peer.left', role: 'tapper' });
+    expect(client.getSnapshot().peerSettings).toEqual({ compression: 'off', wpm: 8 });
+    last().receive({ v: 1, type: 'peer.left', role: 'tapper', vacated: true });
+    expect(client.getSnapshot()).toMatchObject({ peerPresent: false, peerSettings: null });
   });
 
   it('backoff grows exponentially and is capped', () => {

@@ -45,3 +45,9 @@
   - [x] 8.3 Reader playback queue (`Scheduler.enqueue`), pending count, gesture gate
   - [x] 8.4 Wake lock and Leave room on the reader screen; reader-settings preview
   - _Requirements: R2.1, R2.3, R2.7, R2.8, R2.9, R2.10, R5.3_
+
+- [x] 9. Review fixes v2
+  - [x] 9.1 Held messages: `msg.ack.pending`, `msg.status` delivered or expired, notices in `RoomStore`
+  - [x] 9.2 `peer.left.vacated` on a freed seat; the speaker forgets the reader's settings
+  - [x] 9.3 Reader screen and "Feel it again" follow the message being felt; no double replay
+  - _Requirements: R2.7, R2.11, R2.12, R5.3_

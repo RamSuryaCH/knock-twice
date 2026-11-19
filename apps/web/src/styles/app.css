@@ -1805,6 +1805,11 @@ select.input {
   color: var(--ecto);
 }
 
+.bubble-ack.is-failed {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .bubble-text {
   margin: 0;
   font-size: var(--fs-lg);

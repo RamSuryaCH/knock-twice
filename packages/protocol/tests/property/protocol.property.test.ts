@@ -105,7 +105,9 @@ const serverArb: fc.Arbitrary<ServerMessage> = fc.oneof(
     ),
   ),
   withBase(fc.record({ type: fc.constant('peer.joined' as const), role: roleArb })),
-  withBase(fc.record({ type: fc.constant('peer.left' as const), role: roleArb })),
+  withBase(
+    fc.record({ type: fc.constant('peer.left' as const), role: roleArb, vacated: fc.boolean() }, { requiredKeys: ['type', 'role'] }),
+  ),
   withBase(fc.record({ type: fc.constant('peer.tapping' as const), from: roleArb, active: fc.boolean() })),
   withBase(fc.record({ type: fc.constant('peer.settings' as const), from: roleArb, settings: settingsPatchArb })),
   withBase(
@@ -123,7 +125,21 @@ const serverArb: fc.Arbitrary<ServerMessage> = fc.oneof(
       { requiredKeys: ['type', 'id', 'text', 'morse', 'from', 'source', 'at'] },
     ),
   ),
-  withBase(fc.record({ type: fc.constant('msg.ack' as const), id: idArb, at: timeArb })),
+  withBase(
+    fc.record(
+      { type: fc.constant('msg.ack' as const), id: idArb, at: timeArb, text: textArb, pending: fc.boolean() },
+      { requiredKeys: ['type', 'id', 'at'] },
+    ),
+  ),
+  withBase(
+    fc.record({
+      type: fc.constant('msg.status' as const),
+      updates: fc.array(fc.record({ id: idArb, status: fc.constantFrom('delivered' as const, 'expired' as const) }), {
+        minLength: 1,
+        maxLength: 5,
+      }),
+    }),
+  ),
   withBase(
     fc.record({
       type: fc.constant('error' as const),

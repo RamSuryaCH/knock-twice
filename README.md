@@ -42,12 +42,21 @@ questions. The spirits were a hoax. The need to be heard was real.
 - **AI telegram compression** with Amazon Bedrock (Nova Micro via the Converse
   API) and a deterministic on-device fallback that is always available. The
   model output is validated: it must be shorter, non-blank, fully encodable,
-  and keep every negation (NOT, NO, DON'T) and every number of the input, or
-  the fallback is used. Relay compression shares one per-IP model budget with
-  `/api/compress`, and the speaker's thread shows the exact form the reader felt.
+  and have exactly the negations (NOT, NO, DON'T) and exactly the numbers of
+  the input, none dropped and none added, or the fallback is used. Relay
+  compression shares one per-IP model budget with `/api/compress`, and accepted
+  model results are cached for 10 minutes, so the message the speaker previewed
+  is the message the reader feels, without a second model call.
+- **Honest delivery receipts.** The speaker's thread shows the exact form the
+  reader felt, and "Delivered" only once the reader really received it. A
+  message sent while the reader is offline reads "Waiting for the reader" until
+  they reconnect, and "Not delivered: the reader left" if their seat is freed
+  first, because a freed seat's messages are deleted unread.
 - **Paired reader that never misses a message.** Incoming messages are queued
   and felt one after another with a pause between them, including the missed
-  messages replayed after a reconnect. The reader's screen stays awake, a
+  messages replayed after a reconnect. The screen shows the message being felt
+  (not the newest arrival), and "Feel it again" replays that one, once. The
+  reader's screen stays awake, a
   keyboard-reachable Leave room control frees the seat, and a freed seat starts
   empty: the next person to take it never receives the earlier conversation.
 - **Four ways to use it:** a 60 second judge tour, a five lesson tutorial, face
@@ -136,16 +145,16 @@ NODE_ENV=production node apps/server/dist/index.js
 
 ```bash
 pnpm -r typecheck
-pnpm test                                    # 271 tests in 23 files
+pnpm test                                    # 290 tests in 23 files
 pnpm exec vitest run --project morse-core    # or protocol, server, web
 ```
 
 | Project | Tests | Highlights |
 |---------|-------|-----------|
 | morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
-| protocol | 30 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
-| server | 100 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops a NOT or a number rejected, shared model budget, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
-| web | 57 | QR encoder, scheduler queue and flash safety, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
+| protocol | 31 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
+| server | 112 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops or adds a NOT or a number rejected, shared model budget, preview and delivery share one cached model call, held messages reported delivered or expired, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
+| web | 63 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock, room client backoff and resume, screen landmarks and labels |
 
 Browser smoke test with axe-core (18 checks, including two pages pairing and
 talking):

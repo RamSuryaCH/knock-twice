@@ -12,7 +12,7 @@ import { getSettings, protocolSettings, useSettings } from '../lib/settings';
 import { useWakeLock } from '../lib/wake-lock';
 import type { RoomSnapshot, ThreadMessage } from '../net/RoomClient';
 import { useRoom } from '../net/useRoom';
-import { usePlayer } from '../output/player';
+import { usePlayer, type PlayerView } from '../output/player';
 import TelegramTape from '../visuals/TelegramTape';
 
 function StatusPill({ snapshot }: { snapshot: RoomSnapshot }) {
@@ -67,6 +67,17 @@ export function readerDelivery(peer: SettingsPatch | null): DeliveryStyle {
     qCodes: peer?.qCodes ?? DEFAULT_SETTINGS.qCodes,
     wpm: peer?.wpm ?? DEFAULT_SETTINGS.wpm,
   };
+}
+
+/**
+ * What the reader's screen shows and "Feel it again" replays: the message
+ * on the reader's skin right now, or the last one felt. It follows the
+ * player, not the newest arrival, because arrivals wait in a queue and the
+ * screen must never show one message while another is vibrating.
+ */
+export function readerFocus(view: Pick<PlayerView, 'playing' | 'text'>): { label: string; text: string } | null {
+  if (view.text === null) return null;
+  return { label: view.playing ? 'Now feeling' : 'Last felt', text: view.text };
 }
 
 function SharePanel({ code, role }: { code: string; role: Role }) {
@@ -134,7 +145,7 @@ export default function Room({ code: rawCode, role }: { code: string; role: Role
 function RoomSession({ code, creating, role }: { code: string | undefined; creating: boolean; role: Role }) {
   const settings = useSettings();
   const { view: playView, play, enqueue, pending } = usePlayer();
-  const [latest, setLatest] = useState<ThreadMessage | null>(null);
+  const focus = readerFocus(playView);
   // Incoming messages play one after another, never cutting each other off.
   // Until the page has had a gesture they wait here, because vibration
   // would be ignored.
@@ -163,7 +174,6 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
 
   const onMessage = (m: ThreadMessage): void => {
     if (m.from === role) return;
-    setLatest(m);
     if (role === 'tapper') {
       if (armed) void enqueue(m.text);
       else {
@@ -220,10 +230,10 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
           {snapshot.code !== null && !snapshot.peerPresent && creating && <SharePanel code={snapshot.code} role={role} />}
           <section className="incoming" aria-labelledby="incoming-title">
             <h2 id="incoming-title" className="eyebrow">
-              Last message
+              {focus === null ? 'Messages' : focus.label}
             </h2>
             <p className="incoming-text" aria-live="assertive">
-              {latest === null ? 'Waiting for a message.' : latest.text}
+              {focus === null ? 'Waiting for a message.' : focus.text}
             </p>
             <TelegramTape marks={playView.tape} label="INCOMING" live={playView.playing} />
             <p className="muted small" role="status" aria-live="polite">
@@ -235,7 +245,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
               </button>
             )}
             <div className="btn-row">
-              <button type="button" className="btn btn-ghost btn-small" disabled={latest === null} onClick={() => latest !== null && void play(latest.text)}>
+              <button type="button" className="btn btn-ghost btn-small" disabled={focus === null} onClick={() => focus !== null && void play(focus.text)}>
                 Feel it again
               </button>
               <button type="button" className="btn btn-ghost btn-small" onClick={leave}>

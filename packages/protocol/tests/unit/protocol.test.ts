@@ -152,12 +152,22 @@ describe('server messages', () => {
       },
       { v: 1, type: 'msg.ack', id: 'm1', at: 6 },
       { v: 1, type: 'msg.ack', id: 'm1', at: 6, text: 'PLS WAIT' },
+      { v: 1, type: 'msg.ack', id: 'm1', at: 6, text: 'PLS WAIT', pending: true },
+      { v: 1, type: 'msg.status', updates: [{ id: 'm1', status: 'expired' }] },
+      { v: 1, type: 'peer.left', role: 'tapper', vacated: true },
       { v: 1, type: 'error', code: 'ROOM_FULL', message: 'room already has two people', reqId: 'r2' },
       { v: 1, type: 'pong', t: 1, serverTime: 2 },
     ];
     for (const m of messages) {
       expect(parseServerMessage(serializeMessage(m))).toEqual({ ok: true, message: m });
     }
+  });
+
+  it('rejects an empty or unknown msg.status', () => {
+    expect(ServerMessageSchema.safeParse({ v: 1, type: 'msg.status', updates: [] }).success).toBe(false);
+    expect(
+      ServerMessageSchema.safeParse({ v: 1, type: 'msg.status', updates: [{ id: 'm1', status: 'read' }] }).success,
+    ).toBe(false);
   });
 
   it('rejects morse strings with other characters', () => {

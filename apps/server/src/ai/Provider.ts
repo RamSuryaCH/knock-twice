@@ -114,35 +114,39 @@ export function digitRuns(normalized: string): string[] {
 }
 
 /**
- * True when every digit run of the original appears in the output, counted
- * with multiplicity, so "12" can neither vanish nor turn into "1".
+ * True when the output has exactly the digit runs of the original, counted
+ * with multiplicity: "12" can neither vanish nor turn into "1", and no
+ * number can appear that the original did not contain ("TWO" becoming "3",
+ * or even "2", is rejected and left to the deterministic rules).
  */
-function keepsNumbers(original: string, output: string): boolean {
-  const available = new Map<string, number>();
-  for (const run of digitRuns(output)) available.set(run, (available.get(run) ?? 0) + 1);
-  for (const run of digitRuns(original)) {
-    const left = available.get(run) ?? 0;
+function sameNumbers(original: string, output: string): boolean {
+  const counts = new Map<string, number>();
+  for (const run of digitRuns(original)) counts.set(run, (counts.get(run) ?? 0) + 1);
+  for (const run of digitRuns(output)) {
+    const left = counts.get(run) ?? 0;
     if (left === 0) return false;
-    available.set(run, left - 1);
+    counts.set(run, left - 1);
   }
+  for (const left of counts.values()) if (left !== 0) return false;
   return true;
 }
 
 /**
  * Accept a model's compression only when it is a real improvement that is
  * safe to deliver: non-blank, fully encodable in Morse, not longer than the
- * deterministic baseline's input, and with its meaning intact. A dropped
- * NOT or a changed number is the worst failure for a reader who cannot ask
- * again, so the output must keep at least as many negations as the input
- * and every number the input contains.
+ * deterministic baseline's input, and with its meaning intact. A dropped or
+ * added NOT, or a changed number, is the worst failure for a reader who
+ * cannot ask again, so the output must have exactly as many negations as
+ * the input and exactly the same numbers. When in doubt the deterministic
+ * rules answer instead.
  */
 export function validateCompression(output: CompressOutput, originalNormalized: string): CompressOutput | null {
   const normalized = normalizeTextDetailed(output.text);
   if (normalized.text.trim() === '') return null;
   if (normalized.dropped.length > 0) return null;
   if (normalized.text.length > originalNormalized.length) return null;
-  if (countNegations(normalized.text) < countNegations(originalNormalized)) return null;
-  if (!keepsNumbers(originalNormalized, normalized.text)) return null;
+  if (countNegations(normalized.text) !== countNegations(originalNormalized)) return null;
+  if (!sameNumbers(originalNormalized, normalized.text)) return null;
   return { text: normalized.text, applied: output.applied.slice(0, 20).map((a) => a.slice(0, 100)) };
 }
 
@@ -176,20 +180,46 @@ export interface ResilientOptions {
   failureThreshold?: number;
   /** How long the circuit stays open before the primary is tried again. */
   cooldownMs?: number;
+  /** How long an accepted model compression is reused. Default 10 minutes. */
+  cacheTtlMs?: number;
+  /** Most compressions kept for reuse. Default 500. */
+  cacheSize?: number;
   now?: () => number;
 }
+
+/**
+ * How a caller pays for a model call. `budget` is consulted only when the
+ * model would really be called (a primary is configured, its circuit is
+ * closed and the result is not cached); returning false answers from the
+ * deterministic rules instead.
+ */
+export interface CompressCall {
+  budget?: () => boolean;
+}
+
+export const DEFAULT_COMPRESS_CACHE_TTL_MS = 10 * 60_000;
+export const DEFAULT_COMPRESS_CACHE_SIZE = 500;
 
 /**
  * Wrap a primary provider (Bedrock) with timeouts, output validation, a
  * circuit breaker, and an always-available deterministic fallback.
  * `compress` and `predict` never reject.
+ *
+ * Accepted model compressions are cached by (text, mode, qCodes). The
+ * Composer previews a draft through POST /api/compress with the reader's
+ * settings, so the relay delivery that follows reuses the previewed output:
+ * the reader feels exactly what the speaker reviewed, and the send does not
+ * spend a second model call from the shared budget.
  */
 export class ResilientProvider {
   private failures = 0;
   private openUntil = 0;
   private readonly threshold: number;
   private readonly cooldownMs: number;
+  private readonly cacheTtlMs: number;
+  private readonly cacheSize: number;
   private readonly now: () => number;
+  private readonly cache = new Map<string, { value: CompressOutput; provider: ProviderName; expiresAt: number }>();
 
   constructor(
     private readonly primary: Provider | null,
@@ -199,6 +229,8 @@ export class ResilientProvider {
   ) {
     this.threshold = options.failureThreshold ?? 3;
     this.cooldownMs = options.cooldownMs ?? 30_000;
+    this.cacheTtlMs = options.cacheTtlMs ?? DEFAULT_COMPRESS_CACHE_TTL_MS;
+    this.cacheSize = options.cacheSize ?? DEFAULT_COMPRESS_CACHE_SIZE;
     this.now = options.now ?? Date.now;
   }
 
@@ -243,25 +275,47 @@ export class ResilientProvider {
   }
 
   /**
-   * Shorten text. `useModel: false` skips the primary provider (the caller's
-   * model budget is spent) and answers from the deterministic rules.
+   * Shorten text. A cached model result is reused for free; otherwise the
+   * primary is tried only when `call.budget` (if given) allows it, and the
+   * deterministic rules answer when it does not.
    */
-  async compress(
-    text: string,
-    options: CompressOptions,
-    call: { useModel?: boolean } = {},
-  ): Promise<Resolved<CompressOutput>> {
+  async compress(text: string, options: CompressOptions, call: CompressCall = {}): Promise<Resolved<CompressOutput>> {
     const input = truncateAtWord(text, MAX_AI_INPUT);
     const baseline = normalizeTextDetailed(input).text;
-    const ai =
-      call.useModel === false
-        ? null
-        : await this.attempt('compress', async (p, signal) =>
-            validateCompression(await p.compress(input, options, signal), baseline),
-          );
-    if (ai !== null) return ai;
+    const key = `${options.mode}|${options.qCodes ? 'q' : '-'}|${baseline}`;
+    const t = this.now();
+    const cached = this.cache.get(key);
+    if (cached !== undefined) {
+      if (cached.expiresAt > t) return { value: cached.value, provider: cached.provider };
+      this.cache.delete(key);
+    }
+    const modelReady = this.primary !== null && t >= this.openUntil;
+    const tryModel = modelReady && (call.budget === undefined || call.budget());
+    const ai = tryModel
+      ? await this.attempt('compress', async (p, signal) =>
+          validateCompression(await p.compress(input, options, signal), baseline),
+        )
+      : null;
+    if (ai !== null) {
+      this.remember(key, ai);
+      return ai;
+    }
     const value = await this.fallback.compress(input, options, new AbortController().signal);
     return { value, provider: this.fallback.name };
+  }
+
+  private remember(key: string, result: Resolved<CompressOutput>): void {
+    const t = this.now();
+    if (this.cache.size >= this.cacheSize) {
+      for (const [k, v] of this.cache) if (v.expiresAt <= t) this.cache.delete(k);
+      // Still full: evict the oldest entry (Map keeps insertion order).
+      while (this.cache.size >= this.cacheSize) {
+        const oldest = this.cache.keys().next();
+        if (oldest.done === true) break;
+        this.cache.delete(oldest.value);
+      }
+    }
+    this.cache.set(key, { value: result.value, provider: result.provider, expiresAt: t + this.cacheTtlMs });
   }
 
   async predict(prefix: string, context: string, limit: number): Promise<Resolved<PredictOutput>> {

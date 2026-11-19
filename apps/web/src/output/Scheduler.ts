@@ -72,13 +72,17 @@ interface QueuedMessage {
  *    cancelled message is a lost message.
  *  - `play` is for something the person asked for right now (a replay, the
  *    tutorial). It interrupts what is playing; an interrupted queued message
- *    goes back to the front of the queue and plays again in full afterwards.
+ *    goes back to the front of the queue and plays again in full afterwards,
+ *    unless the replay is of that same message, which would then be felt
+ *    twice in a row.
  */
 export class Scheduler {
-  private active: { cancel: () => void } | null = null;
+  private active: { cancel: () => void; normalized: string; queued: boolean } | null = null;
   private readonly queue: QueuedMessage[] = [];
   private gapTimer: unknown = null;
   private preempting = false;
+  /** The interrupted queued message is the one being replayed: do not requeue it. */
+  private replayingSame = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -109,13 +113,17 @@ export class Scheduler {
 
   /** Play now, interrupting whatever is playing (see the class comment). */
   play(text: string, options: PlayOptions): Playback {
+    const active = this.active;
+    const plan = planPlayback(text, options.timing);
     this.preempting = true;
+    this.replayingSame = active !== null && active.queued && active.normalized === plan.normalized;
     try {
-      this.active?.cancel();
+      active?.cancel();
     } finally {
       this.preempting = false;
+      this.replayingSame = false;
     }
-    return this.start(text, options, null);
+    return this.start(plan, options, null);
   }
 
   /** Play after everything already queued. Resolves when this message ends. */
@@ -146,7 +154,7 @@ export class Scheduler {
     if (this.active !== null) return;
     const item = this.queue.shift();
     if (item === undefined) return;
-    this.start(item.text, item.options, item);
+    this.start(planPlayback(item.text, item.options.timing), item.options, item);
   }
 
   private scheduleNext(): void {
@@ -158,8 +166,7 @@ export class Scheduler {
     }, QUEUE_GAP_MS);
   }
 
-  private start(text: string, options: PlayOptions, queued: QueuedMessage | null): Playback {
-    const plan = planPlayback(text, options.timing);
+  private start(plan: PlaybackPlan, options: PlayOptions, queued: QueuedMessage | null): Playback {
     const selected = this.channels.filter((c) => options.channels.includes(c.id) && c.supported());
     const cues = cueSheet(plan);
     const emit = options.onEvent ?? (() => undefined);
@@ -184,7 +191,7 @@ export class Scheduler {
       resolveDone(reason);
       if (queued !== null) {
         // Interrupted by a replay: feel it again, from the start, afterwards.
-        if (reason === 'cancelled' && this.preempting) this.queue.unshift(queued);
+        if (reason === 'cancelled' && this.preempting && !this.replayingSame) this.queue.unshift(queued);
         else queued.resolve(reason);
       }
       this.notify();
@@ -207,7 +214,7 @@ export class Scheduler {
       timer = this.clock.setTimeout(pump, Math.max(0, (cues[next] as TimedEvent).at - elapsed));
     };
 
-    const handle = { cancel: () => finish('cancelled') };
+    const handle = { cancel: () => finish('cancelled'), normalized: plan.normalized, queued: queued !== null };
     this.active = handle;
     this.notify();
     emit({ type: 'start', plan });

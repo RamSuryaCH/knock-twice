@@ -142,11 +142,77 @@ describe('MemoryRoomStore', () => {
     await s.join(code, 'speaker', undefined, clock.now());
     expect(await s.recall(code, 'speaker', 'm1', clock.now())).toBeNull();
     await s.record(code, 'tapper', deliver('m1'), clock.now());
-    expect(await s.recall(code, 'speaker', 'm1', clock.now())).toMatchObject({ id: 'm1', text: 'HI' });
+    expect(await s.recall(code, 'speaker', 'm1', clock.now())).toMatchObject({
+      message: { id: 'm1', text: 'HI' },
+      pending: false,
+    });
     expect(await s.recall(code, 'tapper', 'm1', clock.now())).toBeNull();
     for (let i = 0; i < HISTORY_LIMIT; i += 1) await s.record(code, 'tapper', deliver(`x${i}`), clock.now());
     expect(await s.recall(code, 'speaker', 'm1', clock.now())).toBe('seen');
     expect(await s.recall('ZZZZZZ', 'speaker', 'm1', clock.now())).toBeNull();
+  });
+
+  it('reports held messages to their sender as delivered once the recipient receives them', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    await s.record(code, 'tapper', deliver('live'), clock.now());
+    await s.record(code, 'tapper', deliver('h1'), clock.now(), { held: true });
+    await s.record(code, 'tapper', deliver('h2'), clock.now(), { held: true });
+    expect(await s.recall(code, 'speaker', 'h1', clock.now())).toMatchObject({ pending: true });
+    const reader = await s.join(code, 'tapper', undefined, clock.now());
+    if (!reader.ok) throw new Error('join failed');
+    expect(await s.takeNotices(code, 'speaker')).toEqual([]);
+    await s.markDelivered(code, 'tapper', reader.missed.at(-1)?.seq ?? 0);
+    expect(await s.takeNotices(code, 'speaker')).toEqual([
+      { kind: 'status', id: 'h1', status: 'delivered' },
+      { kind: 'status', id: 'h2', status: 'delivered' },
+    ]);
+    // Drained, and the messages are no longer pending.
+    expect(await s.takeNotices(code, 'speaker')).toEqual([]);
+    expect(await s.recall(code, 'speaker', 'h1', clock.now())).toMatchObject({ pending: false });
+  });
+
+  it('reports held messages as expired when the grace period frees the seat', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    await s.join(code, 'tapper', undefined, clock.now());
+    await s.record(code, 'tapper', deliver('felt'), clock.now());
+    await s.markAway(code, 'tapper', clock.now());
+    await s.record(code, 'tapper', deliver('lost'), clock.now(), { held: true });
+    await s.record(code, 'speaker', deliver('reply', 'tapper'), clock.now());
+    clock.advance(60_001);
+    await s.sweep(clock.now());
+    expect(await s.takeNotices(code, 'speaker')).toEqual([
+      { kind: 'status', id: 'lost', status: 'expired' },
+      { kind: 'vacated', role: 'tapper' },
+    ]);
+    // The freed seat's own notices are not inherited by the next occupant.
+    expect(await s.takeNotices(code, 'tapper')).toEqual([]);
+  });
+
+  it('reports a held message pushed out of the history buffer as expired', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    await s.record(code, 'tapper', deliver('oldest'), clock.now(), { held: true });
+    for (let i = 0; i < HISTORY_LIMIT; i += 1) await s.record(code, 'tapper', deliver(`x${i}`), clock.now(), { held: true });
+    expect(await s.takeNotices(code, 'speaker')).toEqual([{ kind: 'status', id: 'oldest', status: 'expired' }]);
+  });
+
+  it('forgets a vacated notice once someone takes the freed seat', async () => {
+    const clock = new ManualClock();
+    const s = store(clock);
+    const code = (await s.create(clock.now()))?.code ?? '';
+    await s.join(code, 'speaker', undefined, clock.now());
+    await s.join(code, 'tapper', undefined, clock.now());
+    await s.leave(code, 'tapper', clock.now());
+    await s.join(code, 'tapper', undefined, clock.now());
+    expect(await s.takeNotices(code, 'speaker')).toEqual([]);
   });
 
   it('keeps only the last 50 messages and de-duplicates by sender and id', async () => {

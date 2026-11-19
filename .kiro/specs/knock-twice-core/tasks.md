@@ -88,7 +88,12 @@
   - [x] 14.4 Absolute `og:image` and `twitter:image` from `PUBLIC_URL`
   - _Requirements: R5.8, R5.9, R10.3, R10.7_
 
-- [ ] 15. Post-hackathon
-  - [ ] 15.1 Shared RoomStore for more than one instance
-  - [ ] 15.2 Field study with deafblind readers and their families
+- [x] 15. Review fixes v2
+  - [x] 15.1 Meaning check is strict both ways: equal negation count, identical digit runs
+  - [x] 15.2 Cache accepted model compressions by (text, mode, qCodes) for 10 minutes; budget charged only on a real model call
+  - _Requirements: R5.8, R5.9, R5.10_
+
+- [ ] 16. Post-hackathon
+  - [ ] 16.1 Shared RoomStore for more than one instance
+  - [ ] 16.2 Field study with deafblind readers and their families
   - _Requirements: R11.2_

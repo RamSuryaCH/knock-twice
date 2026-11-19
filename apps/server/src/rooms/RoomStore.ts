@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { DEFAULT_SETTINGS, ROLES, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@knock-twice/protocol';
-import type { MsgDeliver, Role, Settings, SettingsPatch } from '@knock-twice/protocol';
+import type { DeliveryStatus, MsgDeliver, Role, Settings, SettingsPatch } from '@knock-twice/protocol';
 
 /**
  * Room state for two-person conversations.
@@ -15,6 +15,14 @@ import type { MsgDeliver, Role, Settings, SettingsPatch } from '@knock-twice/pro
  * leave, or the reconnect grace running out) every message addressed to that
  * role is forgotten, so whoever claims the seat next starts with an empty
  * history instead of reading the previous occupant's conversation.
+ *
+ * A message recorded while its recipient is not connected is "held". The
+ * sender is told later what became of it, through notices the relay drains
+ * with `takeNotices`: `delivered` once the recipient reconnects and receives
+ * it, `expired` when the recipient's seat is freed first (or the message
+ * falls out of the history buffer) and it is deleted unread. A seat being
+ * freed also produces a `vacated` notice for the other participant, whose
+ * view of the freed seat's settings is then out of date.
  *
  * The interface is asynchronous so a shared store (Redis, DynamoDB) can
  * replace MemoryRoomStore without touching the relay.
@@ -60,6 +68,25 @@ export type RecordResult =
   | { ok: true; duplicate: true }
   | { ok: false; reason: 'ROOM_NOT_FOUND' };
 
+/** Something the relay must tell a participant (see the class comment). */
+export type RoomNotice =
+  | { kind: 'status'; id: string; status: DeliveryStatus }
+  | { kind: 'vacated'; role: Role };
+
+/** Notices kept per seat while its occupant is away; older ones are dropped. */
+export const NOTICE_LIMIT = HISTORY_LIMIT * 4;
+
+export interface RecordOptions {
+  /** The recipient is not connected; report the outcome to the sender later. */
+  held?: boolean;
+}
+
+export interface Recalled {
+  message: MsgDeliver;
+  /** Still held for an absent recipient. */
+  pending: boolean;
+}
+
 export interface RoomStats {
   rooms: number;
   connectedSeats: number;
@@ -78,11 +105,13 @@ export interface RoomStore {
    * delivery while it is still in history, 'seen' once it has been evicted,
    * and null for a new message (or a missing room).
    */
-  recall(code: string, from: Role, id: string, now: number): Promise<MsgDeliver | 'seen' | null>;
+  recall(code: string, from: Role, id: string, now: number): Promise<Recalled | 'seen' | null>;
   /** Store a message for delivery. De-duplicates by sender and message id. */
-  record(code: string, to: Role, message: MsgDeliver, now: number): Promise<RecordResult>;
+  record(code: string, to: Role, message: MsgDeliver, now: number, options?: RecordOptions): Promise<RecordResult>;
   /** The seat has received every message up to and including `seq`. */
   markDelivered(code: string, role: Role, seq: number): Promise<void>;
+  /** Remove and return the notices waiting for a seat. */
+  takeNotices(code: string, role: Role): Promise<RoomNotice[]>;
   /** Merge a settings patch into a seat; resolves to the merged settings. */
   updateSettings(code: string, role: Role, patch: SettingsPatch, now: number): Promise<Settings | null>;
   /** Current delivery settings of a seat (defaults when never shared). */
@@ -123,6 +152,10 @@ interface Room {
   /** Recent `${from}:${id}` keys, for de-duplication. */
   seenIds: Set<string>;
   seenOrder: string[];
+  /** Seqs of messages recorded while their recipient was not connected. */
+  held: Set<number>;
+  /** Notices per recipient seat, oldest first. */
+  notices: Map<Role, RoomNotice[]>;
 }
 
 export function generateRoomCode(): string {
@@ -189,10 +222,33 @@ export class MemoryRoomStore implements RoomStore {
     }
   }
 
-  /** Free a seat and forget the messages its occupant was sent. */
+  private notify(room: Room, to: Role, notice: RoomNotice): void {
+    let list = room.notices.get(to);
+    if (list === undefined) {
+      list = [];
+      room.notices.set(to, list);
+    }
+    list.push(notice);
+    if (list.length > NOTICE_LIMIT) list.splice(0, list.length - NOTICE_LIMIT);
+  }
+
+  /** A held message is gone unread: tell its sender. */
+  private expire(room: Room, stored: StoredMessage): void {
+    if (!room.held.delete(stored.seq)) return;
+    this.notify(room, stored.message.from, { kind: 'status', id: stored.message.id, status: 'expired' });
+  }
+
+  /**
+   * Free a seat and forget the messages its occupant was sent. Senders of
+   * held messages learn they expired, and the other participant learns the
+   * seat is free. Notices waiting for the old occupant are dropped with it.
+   */
   private vacate(room: Room, role: Role): void {
     room.seats.delete(role);
+    room.notices.delete(role);
+    for (const m of room.history) if (m.to === role) this.expire(room, m);
     room.history = room.history.filter((m) => m.to !== role);
+    this.notify(room, otherRole(role), { kind: 'vacated', role });
   }
 
   async create(now: number): Promise<RoomInfo | null> {
@@ -216,6 +272,8 @@ export class MemoryRoomStore implements RoomStore {
       nextSeq: 1,
       seenIds: new Set(),
       seenOrder: [],
+      held: new Set(),
+      notices: new Map(),
     };
     this.rooms.set(code, room);
     return this.info(room);
@@ -247,6 +305,14 @@ export class MemoryRoomStore implements RoomStore {
         shared: null,
       };
       room.seats.set(role, seat);
+      // The other participant no longer needs to hear that this seat was freed.
+      const theirs = room.notices.get(otherRole(role));
+      if (theirs !== undefined) {
+        room.notices.set(
+          otherRole(role),
+          theirs.filter((n) => !(n.kind === 'vacated' && n.role === role)),
+        );
+      }
     }
     room.everJoined = true;
     room.lastActivity = now;
@@ -281,14 +347,20 @@ export class MemoryRoomStore implements RoomStore {
     if (room.seats.size === 0) this.rooms.delete(code);
   }
 
-  async recall(code: string, from: Role, id: string, now: number): Promise<MsgDeliver | 'seen' | null> {
+  async recall(code: string, from: Role, id: string, now: number): Promise<Recalled | 'seen' | null> {
     const room = this.live(code, now);
     if (room === undefined || !room.seenIds.has(`${from}:${id}`)) return null;
     const stored = room.history.find((m) => m.message.from === from && m.message.id === id);
-    return stored === undefined ? 'seen' : stored.message;
+    return stored === undefined ? 'seen' : { message: stored.message, pending: room.held.has(stored.seq) };
   }
 
-  async record(code: string, to: Role, message: MsgDeliver, now: number): Promise<RecordResult> {
+  async record(
+    code: string,
+    to: Role,
+    message: MsgDeliver,
+    now: number,
+    options: RecordOptions = {},
+  ): Promise<RecordResult> {
     const room = this.live(code, now);
     if (room === undefined) return { ok: false, reason: 'ROOM_NOT_FOUND' };
     const key = `${message.from}:${message.id}`;
@@ -304,14 +376,32 @@ export class MemoryRoomStore implements RoomStore {
     const stored: StoredMessage = { seq: room.nextSeq, to, message };
     room.nextSeq += 1;
     room.history.push(stored);
-    if (room.history.length > HISTORY_LIMIT) room.history.splice(0, room.history.length - HISTORY_LIMIT);
+    if (options.held === true) room.held.add(stored.seq);
+    if (room.history.length > HISTORY_LIMIT) {
+      // A held message pushed out of the buffer will never be delivered.
+      for (const old of room.history.splice(0, room.history.length - HISTORY_LIMIT)) this.expire(room, old);
+    }
     room.lastActivity = now;
     return { ok: true, duplicate: false, stored };
   }
 
   async markDelivered(code: string, role: Role, seq: number): Promise<void> {
-    const seat = this.rooms.get(code)?.seats.get(role);
-    if (seat !== undefined && seq > seat.deliveredSeq) seat.deliveredSeq = seq;
+    const room = this.rooms.get(code);
+    const seat = room?.seats.get(role);
+    if (room === undefined || seat === undefined) return;
+    if (seq > seat.deliveredSeq) seat.deliveredSeq = seq;
+    for (const m of room.history) {
+      if (m.to !== role || m.seq > seq || !room.held.delete(m.seq)) continue;
+      this.notify(room, m.message.from, { kind: 'status', id: m.message.id, status: 'delivered' });
+    }
+  }
+
+  async takeNotices(code: string, role: Role): Promise<RoomNotice[]> {
+    const room = this.rooms.get(code);
+    const list = room?.notices.get(role);
+    if (room === undefined || list === undefined) return [];
+    room.notices.delete(role);
+    return list;
   }
 
   async updateSettings(code: string, role: Role, patch: SettingsPatch, now: number): Promise<Settings | null> {

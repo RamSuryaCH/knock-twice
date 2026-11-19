@@ -2,6 +2,7 @@ import {
   parseServerMessage,
   serializeMessage,
   type ClientMessage,
+  type DeliveryStatus,
   type ErrorCode,
   type MsgDeliver,
   type Role,
@@ -50,9 +51,17 @@ export interface ThreadMessage {
   at: number;
   morse?: string;
   original?: string;
-  /** For our own messages: delivered to the relay. */
+  /** For our own messages: accepted by the relay. */
   acked?: boolean;
+  /**
+   * For our own acked messages: `delivered` once the other person received
+   * it, `waiting` while the relay holds it because they are not connected,
+   * `expired` when their seat was freed and the held message was deleted.
+   */
+  delivery?: DeliveryState;
 }
+
+export type DeliveryState = 'waiting' | DeliveryStatus;
 
 export interface RoomSnapshot {
   status: ConnectionStatus;
@@ -315,7 +324,13 @@ export class RoomClient {
         if (message.role !== this.options.role) this.update({ peerPresent: true });
         break;
       case 'peer.left':
-        if (message.role !== this.options.role) this.update({ peerPresent: false, peerTapping: false });
+        if (message.role === this.options.role) break;
+        // A freed seat's settings no longer apply: the relay uses the defaults.
+        this.update(
+          message.vacated === true
+            ? { peerPresent: false, peerTapping: false, peerSettings: null }
+            : { peerPresent: false, peerTapping: false },
+        );
         break;
       case 'peer.tapping':
         if (message.from !== this.options.role) this.update({ peerTapping: message.active });
@@ -345,9 +360,22 @@ export class RoomClient {
         this.update({
           messages: this.snapshot.messages.map((m) => {
             if (m.id !== message.id) return m;
+            // A resend after the relay dropped the message must not revive it.
+            const delivery: DeliveryState =
+              m.delivery === 'expired' ? 'expired' : message.pending === true ? 'waiting' : 'delivered';
             // Show what the reader actually feels; keep our wording as the original.
-            if (delivered === undefined || delivered === m.text) return { ...m, acked: true };
-            return { ...m, acked: true, text: delivered, original: m.original ?? m.text };
+            if (delivered === undefined || delivered === m.text) return { ...m, acked: true, delivery };
+            return { ...m, acked: true, delivery, text: delivered, original: m.original ?? m.text };
+          }),
+        });
+        break;
+      }
+      case 'msg.status': {
+        const statuses = new Map(message.updates.map((u) => [u.id, u.status]));
+        this.update({
+          messages: this.snapshot.messages.map((m) => {
+            const status = statuses.get(m.id);
+            return status === undefined || m.from !== this.options.role ? m : { ...m, delivery: status };
           }),
         });
         break;

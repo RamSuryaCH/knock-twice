@@ -3,6 +3,7 @@ import { encode, normalizeText } from '@knock-twice/morse-core';
 import {
   DEFAULT_SETTINGS,
   MAX_MORSE_LENGTH,
+  MAX_STATUS_UPDATES,
   MsgDeliverSchema,
   PROTOCOL_VERSION,
   parseClientMessage,
@@ -13,6 +14,7 @@ import type {
   ErrorCode,
   MsgAck,
   MsgDeliver,
+  MsgStatus,
   MsgText,
   Role,
   RoomJoin,
@@ -158,7 +160,11 @@ export class RelayHub {
     }
   }
 
-  /** Detach sessions from rooms the store has removed (expiry sweep). */
+  /**
+   * Detach sessions from rooms the store has removed (expiry sweep), and
+   * pass on what the sweep changed in the rooms that remain: a seat whose
+   * reconnect grace ran out is freed, and the messages held for it expire.
+   */
   async sweep(): Promise<string[]> {
     const removed = await this.store.sweep(this.now());
     for (const code of removed) {
@@ -170,7 +176,27 @@ export class RelayHub {
       }
       this.seats.delete(code);
     }
+    for (const code of [...this.seats.keys()]) await this.flushNotices(code);
     return removed;
+  }
+
+  /** Send every connected seat in a room the notices the store holds for it. */
+  private async flushNotices(code: string): Promise<void> {
+    const seats = this.seats.get(code);
+    if (seats === undefined) return;
+    for (const [role, s] of [...seats]) {
+      const notices = await this.store.takeNotices(code, role);
+      const updates: MsgStatus['updates'] = [];
+      const vacated: Role[] = [];
+      for (const n of notices) {
+        if (n.kind === 'status') updates.push({ id: n.id, status: n.status });
+        else vacated.push(n.role);
+      }
+      for (let i = 0; i < updates.length; i += MAX_STATUS_UPDATES) {
+        this.send(s, { v: PROTOCOL_VERSION, type: 'msg.status', updates: updates.slice(i, i + MAX_STATUS_UPDATES) });
+      }
+      for (const r of vacated) this.send(s, { v: PROTOCOL_VERSION, type: 'peer.left', role: r, vacated: true });
+    }
   }
 
   private send(s: SessionState, message: ServerMessage): void {
@@ -312,8 +338,14 @@ export class RelayHub {
   private async leaveSeat(s: SessionState, explicit: boolean): Promise<void> {
     const seat = this.unbind(s);
     if (seat === null) return;
-    if (explicit) await this.store.leave(seat.code, seat.role, this.now());
-    else await this.store.markAway(seat.code, seat.role, this.now());
+    if (explicit) {
+      // Freeing the seat queues a `vacated` notice (sent as peer.left with
+      // vacated: true) and expiry statuses for messages held for this seat.
+      await this.store.leave(seat.code, seat.role, this.now());
+      await this.flushNotices(seat.code);
+      return;
+    }
+    await this.store.markAway(seat.code, seat.role, this.now());
     const peer = this.seats.get(seat.code)?.get(otherRole(seat.role));
     if (peer !== undefined) this.send(peer, { v: PROTOCOL_VERSION, type: 'peer.left', role: seat.role });
   }
@@ -383,6 +415,9 @@ export class RelayHub {
       lastSeq = missed.seq;
     }
     if (lastSeq > 0) await this.store.markDelivered(m.code, m.role, lastSeq);
+    // Tell the sender which held messages just arrived, and give this seat
+    // whatever happened to its own held messages while it was away.
+    await this.flushNotices(m.code);
 
     const peer = this.peerOf(s);
     if (peer !== undefined) this.send(peer, { v: PROTOCOL_VERSION, type: 'peer.joined', role: m.role });
@@ -400,12 +435,12 @@ export class RelayHub {
     let original: string | undefined;
     // Tapped text is already terse and was keyed by a person: never rewrite it.
     if (m.source !== 'tap' && settings.compression !== 'off') {
-      // Only a real model call spends budget; the deterministic engine is free.
-      const useModel = this.ai.active === 'fallback' || budgetKey === undefined || this.aiBudget(budgetKey);
+      // Only a real model call spends budget: the deterministic engine is
+      // free, and a compression the speaker already previewed is cached.
       const { value } = await this.ai.compress(
         m.text,
         { mode: settings.compression, qCodes: settings.qCodes },
-        { useModel },
+        budgetKey === undefined ? {} : { budget: () => this.aiBudget(budgetKey) },
       );
       if (value.text.trim() !== '' && value.text !== normalizeText(m.text)) {
         text = value.text;
@@ -445,25 +480,32 @@ export class RelayHub {
     // reconnect, or a client replaying ids) never costs a second model call.
     const known = await this.store.recall(code, role, m.id, this.now());
     if (known !== null) {
-      this.send(s, ack(m.id, this.now(), known === 'seen' ? undefined : known.text, m.reqId));
+      this.send(
+        s,
+        known === 'seen'
+          ? ack(m.id, this.now(), undefined, false, m.reqId)
+          : ack(m.id, this.now(), known.message.text, known.pending, m.reqId),
+      );
       return;
     }
     if ((await this.store.getRoom(code)) === null) {
       return this.error(s, 'ROOM_NOT_FOUND', 'your room is no longer available', m.reqId);
     }
     const deliver = await this.composeDelivery(m, role, to, code, s.budgetKey);
-    const recorded = await this.store.record(code, to, deliver, this.now());
+    // Nobody in the other seat right now: hold the message and report its
+    // fate later (msg.status), instead of claiming it was delivered.
+    const peer = this.peerOf(s);
+    const held = peer === undefined;
+    const recorded = await this.store.record(code, to, deliver, this.now(), { held });
     if (!recorded.ok) return this.error(s, 'ROOM_NOT_FOUND', 'your room is no longer available', m.reqId);
 
-    if (!recorded.duplicate) {
-      const peer = this.peerOf(s);
-      if (peer !== undefined) {
-        this.send(peer, deliver);
-        await this.store.markDelivered(code, to, recorded.stored.seq);
-      }
+    if (!recorded.duplicate && peer !== undefined) {
+      this.send(peer, deliver);
+      await this.store.markDelivered(code, to, recorded.stored.seq);
     }
     // The ack carries the delivered form so the sender sees what is felt.
-    this.send(s, ack(m.id, this.now(), deliver.text, m.reqId));
+    this.send(s, ack(m.id, this.now(), deliver.text, held, m.reqId));
+    await this.flushNotices(code);
   }
 
   private async closed(s: SessionState): Promise<void> {
@@ -475,11 +517,10 @@ export class RelayHub {
   }
 }
 
-function ack(id: string, at: number, text: string | undefined, reqId: string | undefined): ServerMessage {
-  const frame: MsgAck =
-    text === undefined
-      ? { v: PROTOCOL_VERSION, type: 'msg.ack', id, at }
-      : { v: PROTOCOL_VERSION, type: 'msg.ack', id, at, text };
+function ack(id: string, at: number, text: string | undefined, pending: boolean, reqId: string | undefined): ServerMessage {
+  const frame: MsgAck = { v: PROTOCOL_VERSION, type: 'msg.ack', id, at };
+  if (text !== undefined) frame.text = text;
+  if (pending) frame.pending = true;
   return withReq(frame, reqId);
 }
 

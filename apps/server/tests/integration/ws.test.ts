@@ -7,6 +7,7 @@ import type { CompressOptions, CompressOutput, Provider } from '../../src/ai/Pro
 import { startServer } from '../../src/app.js';
 import type { AppOverrides, RunningServer } from '../../src/app.js';
 import { silentLogger } from '../../src/logger.js';
+import { MemoryRoomStore } from '../../src/rooms/RoomStore.js';
 import { testConfig } from '../helpers.js';
 
 interface Client {
@@ -153,8 +154,10 @@ describe('WebSocket relay', () => {
     const model = countingModel();
     const server = await start({}, { primaryProvider: model.provider, httpRate: { compress: { capacity: 2, refillPerSecond: 0.001 } } });
     const { speaker, tapper } = await pair(server);
-    for (let i = 0; i < 4; i += 1) {
-      speaker.send({ v: 1, type: 'msg.text', id: `b${i}`, text: 'could you please wait, thank you', source: 'typed' });
+    // Different texts, so the compression cache cannot answer for the model.
+    const texts = ['here', 'there', 'now', 'outside'].map((w) => `could you please wait ${w}, thank you`);
+    for (const [i, text] of texts.entries()) {
+      speaker.send({ v: 1, type: 'msg.text', id: `b${i}`, text, source: 'typed' });
       await tapper.next('msg.deliver');
     }
     // Two messages used the model; the rest were shortened by the free rules.
@@ -171,13 +174,94 @@ describe('WebSocket relay', () => {
     expect(res.status).toBe(429);
   });
 
+  it('delivers the compression the speaker previewed, without spending a second model call', async () => {
+    const model = countingModel('WAIT PLS');
+    const server = await start({}, { primaryProvider: model.provider, httpRate: { compress: { capacity: 1, refillPerSecond: 0.001 } } });
+    const { speaker, tapper } = await pair(server);
+    const text = 'could you please wait for me';
+    // The Composer previews with the reader's settings (here the defaults).
+    const res = await fetch(`http://127.0.0.1:${server.address.port}/api/compress`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, mode: 'standard', qCodes: false }),
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: { text: string } }).data.text).toBe('WAIT PLS');
+    // The preview took the last token, yet the delivery is the previewed text.
+    speaker.send({ v: 1, type: 'msg.text', id: 'p1', text, source: 'typed' });
+    expect((await tapper.next('msg.deliver')).text).toBe('WAIT PLS');
+    expect((await speaker.next('msg.ack')).text).toBe('WAIT PLS');
+    expect(model.calls()).toBe(1);
+  });
+
+  it('acks a message for an absent reader as pending, then reports delivery when they resume', async () => {
+    const server = await start();
+    const { speaker, tapper, code } = await pair(server);
+    const joined = tapper.received.find((m) => m.type === 'room.joined');
+    const token = joined?.type === 'room.joined' ? joined.resumeToken : undefined;
+    tapper.ws.close();
+    await tapper.closed;
+    expect(await speaker.next('peer.left')).toEqual({ v: 1, type: 'peer.left', role: 'tapper' });
+
+    speaker.send({ v: 1, type: 'msg.text', id: 'held', text: 'BACK SOON', source: 'typed' });
+    expect(await speaker.next('msg.ack')).toMatchObject({ id: 'held', pending: true });
+    // A resend while still held stays pending.
+    speaker.send({ v: 1, type: 'msg.text', id: 'held', text: 'BACK SOON', source: 'typed' });
+    expect(await speaker.next('msg.ack')).toMatchObject({ id: 'held', pending: true });
+
+    const again = await connect(server);
+    again.send({ v: 1, type: 'room.join', code, role: 'tapper', resumeToken: token ?? '' });
+    expect((await again.next('msg.deliver')).id).toBe('held');
+    expect(await speaker.next('msg.status')).toMatchObject({ updates: [{ id: 'held', status: 'delivered' }] });
+
+    // With the reader present, acks are not pending and no status follows.
+    speaker.send({ v: 1, type: 'msg.text', id: 'live', text: 'HI', source: 'typed' });
+    const live = await speaker.next('msg.ack');
+    expect(live.pending).toBeUndefined();
+    expect(speaker.received.filter((m) => m.type === 'msg.status')).toHaveLength(1);
+  });
+
+  it('tells the speaker which held messages were deleted when the reader\'s grace runs out', async () => {
+    const store = new MemoryRoomStore({ ttlMs: 60_000, maxRooms: 10, reconnectGraceMs: 40 });
+    const server = await start({}, { store, sweepMs: 60_000 });
+    const { speaker, tapper, code } = await pair(server);
+    speaker.send({ v: 1, type: 'msg.text', id: 'felt', text: 'HELLO', source: 'typed' });
+    await tapper.next('msg.deliver');
+    tapper.ws.close();
+    await tapper.closed;
+    await speaker.next('peer.left');
+    speaker.send({ v: 1, type: 'msg.text', id: 'lost-1', text: 'ARE YOU THERE', source: 'typed' });
+    speaker.send({ v: 1, type: 'msg.text', id: 'lost-2', text: 'CALL ME', source: 'typed' });
+    expect((await speaker.next('msg.ack')).pending).toBe(true);
+    expect((await speaker.next('msg.ack')).pending).toBe(true);
+
+    await new Promise((r) => setTimeout(r, 60));
+    await server.hub.sweep();
+    const status = await speaker.next('msg.status');
+    expect(status.updates).toEqual([
+      { id: 'lost-1', status: 'expired' },
+      { id: 'lost-2', status: 'expired' },
+    ]);
+    expect(await speaker.next('peer.left')).toMatchObject({ role: 'tapper', vacated: true });
+
+    // The returning reader starts empty, and the speaker is not told twice.
+    const back = await connect(server);
+    back.send({ v: 1, type: 'room.join', code, role: 'tapper' });
+    expect((await back.next('room.joined')).resumed).toBe(false);
+    await speaker.next('peer.joined');
+    await server.hub.sweep();
+    expect(back.received.some((m) => m.type === 'msg.deliver')).toBe(false);
+    expect(speaker.received.filter((m) => m.type === 'msg.status')).toHaveLength(1);
+  });
+
   it('gives a stranger who takes a freed seat none of the earlier conversation', async () => {
     const server = await start();
     const { speaker, tapper, code } = await pair(server);
     speaker.send({ v: 1, type: 'msg.text', id: 'secret', text: 'MY PIN IS 4821', source: 'typed' });
     await tapper.next('msg.deliver');
     tapper.send({ v: 1, type: 'room.leave' });
-    expect((await speaker.next('peer.left')).role).toBe('tapper');
+    // An explicit leave frees the seat, so the speaker drops the reader's settings.
+    expect(await speaker.next('peer.left')).toMatchObject({ role: 'tapper', vacated: true });
 
     const stranger = await connect(server);
     stranger.send({ v: 1, type: 'room.join', code, role: 'tapper' });
