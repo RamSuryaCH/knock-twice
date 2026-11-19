@@ -1,0 +1,31 @@
+{
+  "name": "knock-twice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Knock Twice: a Morse-code two-way haptic conversation bridge for deafblind people.",
+  "license": "MIT",
+  "author": "Ram Surya Chelluboyina (https://github.com/RamSuryaCH)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RamSuryaCH/knock-twice.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r typecheck",
+    "dev": "pnpm -r --parallel --if-present dev"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "fast-check": "4.10.3",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
