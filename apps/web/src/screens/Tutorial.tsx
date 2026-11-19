@@ -104,7 +104,7 @@ export default function Tutorial() {
 
   const allDone = passed.every(Boolean);
   return (
-    <Layout title="Learn to knock">
+    <Layout title="Learn to knock" sky="still">
       <div className="page page-tutorial">
         <header className="page-head">
           <p className="eyebrow">Lessons</p>

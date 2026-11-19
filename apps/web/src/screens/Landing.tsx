@@ -1,54 +1,178 @@
+import { useState } from 'react';
 import CapabilityPanel from '../components/CapabilityPanel';
 import Layout from '../components/Layout';
+import { swell, useHauntKeyDown } from '../lib/haunt';
 import { Link } from '../lib/router';
+import { knockTwice } from '../lib/sfx';
+import { useReveal } from '../lib/useReveal';
 import { usePlayer } from '../output/player';
 import Apparatus from '../visuals/Apparatus';
+import Bats from '../visuals/Bats';
+import Candle from '../visuals/Candle';
 import Ectoplasm from '../visuals/Ectoplasm';
+import HauntedSkyline from '../visuals/HauntedSkyline';
+import LanternWall from '../visuals/LanternWall';
+import TarotEmblem, { type Emblem } from '../visuals/TarotEmblem';
 
-const AGES: ReadonlyArray<{ year: string; morse: string; title: string; body: string }> = [
+const GRAVES: ReadonlyArray<{ year: string; span: string; morse: string; title: string; body: string; risen?: boolean }> = [
   {
     year: '1844',
+    span: 'Born 1844',
     morse: '.---- ---.. ....- ....-',
     title: 'The wire learns to speak',
     body: 'On 24 May 1844 Samuel Morse keyed "What hath God wrought" from Washington to Baltimore. For the first time a thought crossed a country faster than a horse.',
   },
   {
     year: '1848',
+    span: 'Hydesville, 1848',
     morse: '.---- ---.. ....- ---..',
     title: 'The spirits learn to knock',
     body: 'Four years later in Hydesville, New York, the Fox sisters asked the dead to answer in raps. The seance was born. Margaret Fox later admitted the knocks were their own. The spirits were a hoax. The need to be heard was real.',
   },
   {
     year: '2013',
+    span: '1850 to 2013',
     morse: '..--- ----- .---- ...--',
     title: 'The last telegram',
     body: 'On 14 July 2013 India sent its final telegram, closing a service that had carried births, deaths and exam results for 163 years. Queues formed at counters to send one last message home.',
   },
   {
     year: '2026',
+    span: 'Risen on Kiroween',
     morse: '..--- ----- ..--- -....',
     title: 'The knock comes back',
     body: 'Knock Twice raises the telegraph from the dead for the people who never stopped needing it. Some deafblind people already talk in Morse tapped on a palm. Now the palm can be a phone, and the other person can be anywhere.',
+    risen: true,
   },
 ];
 
-const STEPS: ReadonlyArray<{ title: string; body: string; glyph: string }> = [
-  { title: 'Speak', body: 'A friend talks or types. Speech recognition hears English and Hindi.', glyph: 'M' },
-  { title: 'Shorten', body: 'Long sentences become telegram style, so "Are you okay?" is felt as "R U OK?" in half the time.', glyph: 'S' },
-  { title: 'Feel', body: 'The phone pulses each letter in Morse: short and long, at a speed the reader chooses.', glyph: 'F' },
-  { title: 'Knock back', body: 'The reader taps anywhere on the screen. The app learns their rhythm and speaks the reply aloud.', glyph: 'K' },
+const STEPS: ReadonlyArray<{ title: string; body: string }> = [
+  { title: 'Speak', body: 'A friend talks or types. Speech recognition hears English and Hindi.' },
+  { title: 'Shorten', body: 'Long sentences become telegram style, so "Are you okay?" is felt as "R U OK?" in half the time.' },
+  { title: 'Feel', body: 'The phone pulses each letter in Morse: short and long, at a speed the reader chooses.' },
+  { title: 'Knock back', body: 'The reader taps anywhere on the screen. The app learns their rhythm and speaks the reply aloud.' },
 ];
+
+const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; title: string; body: string; to: string; cta: string; feature?: boolean }> = [
+  {
+    numeral: 'I',
+    arcana: 'The Judge',
+    emblem: 'eye',
+    title: 'Judge tour',
+    body: 'The whole two-way loop in under a minute on one laptop. Press Space to knock, or let the spirits do it for you.',
+    to: '/tour',
+    cta: 'Begin the tour',
+    feature: true,
+  },
+  { numeral: 'II', arcana: 'The Student', emblem: 'candle', title: 'Learn', body: 'Feel E and T, then SOS, then a word, then your first reply. Five short lessons.', to: '/tutorial', cta: 'Start lessons' },
+  {
+    numeral: 'III',
+    arcana: 'The Table',
+    emblem: 'hands',
+    title: 'Face to face',
+    body: 'One phone on the table. The top half listens to the speaker, the bottom half is a key for the reader.',
+    to: '/face',
+    cta: 'Sit together',
+  },
+  {
+    numeral: 'IV',
+    arcana: 'The Wire',
+    emblem: 'wire',
+    title: 'Pair two devices',
+    body: 'A carer on a laptop, the reader on a phone in their pocket. Join with a six letter code or a QR scan.',
+    to: '/pair',
+    cta: 'Pair now',
+  },
+];
+
+const CHARMS: ReadonlyArray<{ title: string; body: string; glyph: string }> = [
+  { title: 'Touch first', glyph: '\u2726', body: 'Every screen can be used without sight or hearing. The tap pad is the whole screen, and every action has a key.' },
+  { title: 'Learns your hand', glyph: '\u263D', body: 'No speed setting needed for tapping. The decoder learns a slow beginner and a fast veteran from their first letters.' },
+  { title: 'Offline by default', glyph: '\u2020', body: 'Lessons, face-to-face talk and the Morse engine all run on the phone. Only pairing needs a connection.' },
+  { title: 'Private', glyph: '\u2625', body: 'No accounts and no tracking. Paired rooms live in memory for an hour and are gone when both people leave.' },
+  { title: 'Safe light', glyph: '\u2600', body: 'Flash mode never blinks more than three times a second, the WCAG limit for photosensitive seizures.' },
+  { title: 'Cheap phones welcome', glyph: '\u2727', body: 'A web app, not a store download. It runs on any recent Android phone and in any modern browser.' },
+];
+
+const TITLE_A = 'Knock twice';
+
+function Graves() {
+  const [ref, shown] = useReveal<HTMLOListElement>(0.2);
+  return (
+    <ol ref={ref} className={`graves${shown ? ' is-shown' : ''}`}>
+      {GRAVES.map((g, i) => (
+        <li key={g.year} className={`grave${g.risen === true ? ' is-risen' : ''}`} style={{ ['--i' as string]: String(i) }}>
+          <div className="grave-stone">
+            <p className="grave-epitaph">{g.risen === true ? 'Risen' : 'Here lies'}</p>
+            <p className="grave-year">
+              <span>{g.year}</span>
+              <span className="grave-morse" aria-hidden="true">
+                {g.morse}
+              </span>
+            </p>
+            <h3 className="h4 grave-title">{g.title}</h3>
+            <p className="grave-span">{g.span}</p>
+            <p className="grave-body">{g.body}</p>
+          </div>
+          <div className="grave-mound" aria-hidden="true" />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Ritual() {
+  const [ref, shown] = useReveal<HTMLOListElement>(0.4);
+  return (
+    <ol ref={ref} className={`ritual${shown ? ' is-shown' : ''}`}>
+      {STEPS.map((s, i) => (
+        <li key={s.title} className="ritual-step" style={{ ['--i' as string]: String(i) }}>
+          <Candle className="ritual-candle" height={88} />
+          <span className="step-num" aria-hidden="true">
+            {String(i + 1).padStart(2, '0')}
+          </span>
+          <h3 className="h4">{s.title}</h3>
+          <p>{s.body}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function Landing() {
   const { view, play, stop } = usePlayer();
+  const keyed = useHauntKeyDown();
+  const [answered, setAnswered] = useState(false);
+
+  const knock = async (): Promise<void> => {
+    if (view.playing) stop();
+    swell();
+    try {
+      navigator.vibrate?.([60, 200, 60]);
+    } catch {
+      // Vibration is optional.
+    }
+    await knockTwice();
+    setAnswered(true);
+    void play('<YES>');
+  };
+
   return (
-    <Layout title="Knock Twice">
-      <section className="hero" aria-labelledby="hero-title">
-        <Ectoplasm className="hero-ecto" />
+    <Layout title="Knock Twice" sky="moon">
+      <section className="hero hero-scene" aria-labelledby="hero-title">
+        <Bats className="hero-bats" />
         <div className="hero-copy">
-          <p className="eyebrow eyebrow-glow">A seance for the senses</p>
-          <h1 id="hero-title" className="display">
-            Knock twice <em>if you can hear me.</em>
+          <p className="eyebrow eyebrow-glow">Kiroween 2026 &middot; A seance for the senses</p>
+          <h1 id="hero-title" className="display hero-title">
+            <span className="sr-only">Knock twice if you can hear me.</span>
+            <span className="hero-title-gothic" aria-hidden="true">
+              {TITLE_A.split('').map((c, i) => (
+                <span key={i} className="spirit-letter" style={{ ['--i' as string]: String(i) }}>
+                  {c === ' ' ? '\u00A0' : c}
+                </span>
+              ))}
+            </span>
+            <em aria-hidden="true">if you can hear me.</em>
           </h1>
           <p className="lede">
             Knock Twice turns any phone into a telegraph key and a pulse of touch, so a deafblind person can hold a real two-way
@@ -68,15 +192,45 @@ export default function Landing() {
             <li>Free and open source</li>
           </ul>
         </div>
-        <div className="hero-stage">
-          <Apparatus view={view} idleText="KNOCK TWICE" tapeLabel="TELEGRAM" />
-          <div className="stage-actions">
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => (view.playing ? stop() : void play('KNOCK TWICE'))}>
-              {view.playing ? 'Stop' : 'Feel "knock twice"'}
-            </button>
-            <span className="muted small" aria-live="polite">
-              {view.playing ? `Keying ${view.printed.toLowerCase()}` : 'Vibration on Android, tone everywhere.'}
-            </span>
+        <HauntedSkyline keyed={keyed} className="hero-skyline" />
+        <a className="hero-scroll" href="#table-title" aria-label="Scroll to the seance table">
+          <span aria-hidden="true">&#x2022; &#x2022;</span>
+        </a>
+      </section>
+
+      <section className="section table" aria-labelledby="table-title">
+        <div className="table-grid">
+          <div className="table-copy">
+            <p className="eyebrow">Try it now</p>
+            <h2 id="table-title" className="h2">
+              Knock on <em>the door</em>
+            </h2>
+            <p className="section-lede">
+              Knock twice and the spirits answer YES in Morse. You feel it as vibration on Android, hear it as a soft tone on every
+              device, and watch the planchette spell it on the board. The window of the house on the hill keys the same code.
+            </p>
+            <div className="stage-actions">
+              <button type="button" className="btn btn-primary knock-door" onClick={() => void knock()}>
+                <span className="knock-door-icon" aria-hidden="true">
+                  &#x2022;&#x2022;
+                </span>
+                Knock on the door
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => (view.playing ? stop() : void play('KNOCK TWICE'))}>
+                {view.playing ? 'Stop' : 'Feel "knock twice"'}
+              </button>
+              <span className="muted small stage-status" aria-live="polite">
+                {view.playing
+                  ? `Keying ${view.printed.replace(/[<>]/g, '').toLowerCase()}`
+                  : answered
+                    ? 'You knocked twice. The spirits answered YES.'
+                    : 'Vibration on Android, tone everywhere.'}
+              </span>
+            </div>
+          </div>
+          <div className="hero-stage">
+            <Ectoplasm className="hero-ecto" density={26} />
+            <Apparatus view={view} idleText="KNOCK TWICE" tapeLabel="TELEGRAM" publishKey />
           </div>
         </div>
       </section>
@@ -85,23 +239,11 @@ export default function Landing() {
         <header className="section-head">
           <p className="eyebrow">A resurrection</p>
           <h2 id="ages-title" className="h2">
-            Four ages of the <em>knock</em>
+            Here lies the telegraph. <em>Until tonight.</em>
           </h2>
+          <p className="section-lede">Four ages of the knock, from the first wire to the one in your pocket.</p>
         </header>
-        <ol className="ages-list">
-          {AGES.map((a) => (
-            <li key={a.year} className="age-card">
-              <p className="age-year">
-                <span>{a.year}</span>
-                <span className="age-morse" aria-hidden="true">
-                  {a.morse}
-                </span>
-              </p>
-              <h3 className="h4">{a.title}</h3>
-              <p>{a.body}</p>
-            </li>
-          ))}
-        </ol>
+        <Graves />
       </section>
 
       <section className="section how" aria-labelledby="how-title">
@@ -110,56 +252,51 @@ export default function Landing() {
           <h2 id="how-title" className="h2">
             One conversation, <em>two senses</em>
           </h2>
+          <p className="section-lede">Four candles, lit in order. Each one is a step of the conversation.</p>
         </header>
-        <ol className="steps">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="step">
-              <span className="step-num" aria-hidden="true">
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <h3 className="h4">{s.title}</h3>
-              <p>{s.body}</p>
-            </li>
-          ))}
-        </ol>
+        <Ritual />
+      </section>
+
+      <section className="section words" aria-labelledby="words-title">
+        <header className="section-head">
+          <p className="eyebrow">Ghost ink</p>
+          <h2 id="words-title" className="h2">
+            Words the spirits <em>taught us</em>
+          </h2>
+          <p className="section-lede">
+            Spelling costs a tapper seconds per letter. These seven whole words each take one pattern. Hold up the lantern to read them.
+          </p>
+        </header>
+        <LanternWall />
       </section>
 
       <section className="section modes" aria-labelledby="modes-title">
         <header className="section-head">
           <p className="eyebrow">Choose a sitting</p>
           <h2 id="modes-title" className="h2">
-            Start <em>anywhere</em>
+            Draw a <em>card</em>
           </h2>
+          <p className="section-lede">Four ways to sit at the table. Every one works on a phone.</p>
         </header>
-        <ul className="mode-grid">
-          <li className="mode-card mode-feature">
-            <h3 className="h3">Judge tour</h3>
-            <p>The whole two-way loop in under a minute on one laptop. Press Space to knock, or let the spirits do it for you.</p>
-            <Link to="/tour" className="btn btn-primary">
-              Begin the tour
-            </Link>
-          </li>
-          <li className="mode-card">
-            <h3 className="h3">Learn</h3>
-            <p>Feel E and T, then SOS, then a word, then your first reply. Five short lessons.</p>
-            <Link to="/tutorial" className="btn btn-ghost">
-              Start lessons
-            </Link>
-          </li>
-          <li className="mode-card">
-            <h3 className="h3">Face to face</h3>
-            <p>One phone on the table. The top half listens to the speaker, the bottom half is a key for the reader.</p>
-            <Link to="/face" className="btn btn-ghost">
-              Sit together
-            </Link>
-          </li>
-          <li className="mode-card">
-            <h3 className="h3">Pair two devices</h3>
-            <p>A carer on a laptop, the reader on a phone in their pocket. Join with a six letter code or a QR scan.</p>
-            <Link to="/pair" className="btn btn-ghost">
-              Pair now
-            </Link>
-          </li>
+        <ul className="tarot-grid">
+          {CARDS.map((c) => (
+            <li key={c.to} className={`tarot${c.feature === true ? ' tarot-feature' : ''}`}>
+              <div className="tarot-face">
+                <p className="tarot-numeral" aria-hidden="true">
+                  {c.numeral}
+                </p>
+                <TarotEmblem kind={c.emblem} className="tarot-art" />
+                <p className="tarot-arcana" aria-hidden="true">
+                  {c.arcana}
+                </p>
+                <h3 className="h3 tarot-title">{c.title}</h3>
+                <p className="tarot-body">{c.body}</p>
+                <Link to={c.to} className={`btn ${c.feature === true ? 'btn-primary' : 'btn-ghost'} tarot-cta`}>
+                  {c.cta}
+                </Link>
+              </div>
+            </li>
+          ))}
         </ul>
       </section>
 
@@ -167,34 +304,21 @@ export default function Landing() {
         <header className="section-head">
           <p className="eyebrow">Built to be trusted</p>
           <h2 id="principles-title" className="h2">
-            Quiet <em>promises</em>
+            Six protective <em>charms</em>
           </h2>
         </header>
-        <dl className="principle-grid">
-          <div>
-            <dt>Touch first</dt>
-            <dd>Every screen can be used without sight or hearing. The tap pad is the whole screen, and every action has a key.</dd>
-          </div>
-          <div>
-            <dt>Learns your hand</dt>
-            <dd>No speed setting needed for tapping. The decoder learns a slow beginner and a fast veteran from their first letters.</dd>
-          </div>
-          <div>
-            <dt>Offline by default</dt>
-            <dd>Lessons, face-to-face talk and the Morse engine all run on the phone. Only pairing needs a connection.</dd>
-          </div>
-          <div>
-            <dt>Private</dt>
-            <dd>No accounts and no tracking. Paired rooms live in memory for an hour and are gone when both people leave.</dd>
-          </div>
-          <div>
-            <dt>Safe light</dt>
-            <dd>Flash mode never blinks more than three times a second, the WCAG limit for photosensitive seizures.</dd>
-          </div>
-          <div>
-            <dt>Cheap phones welcome</dt>
-            <dd>A web app, not a store download. It runs on any recent Android phone and in any modern browser.</dd>
-          </div>
+        <dl className="charm-grid">
+          {CHARMS.map((c) => (
+            <div key={c.title} className="charm">
+              <dt>
+                <span className="charm-glyph" aria-hidden="true">
+                  {c.glyph}
+                </span>
+                {c.title}
+              </dt>
+              <dd>{c.body}</dd>
+            </div>
+          ))}
         </dl>
       </section>
 

@@ -1,6 +1,6 @@
 /*
- * Knock Twice design tokens. Candlelit near-black, aged brass, verdigris and
- * ectoplasm glow on parchment. Every text pairing below is checked against
+ * Knock Twice design tokens: a Halloween night. Violet-black, bone, pumpkin
+ * fire, spectral green and witch violet. Every text pairing below is checked against
  * WCAG 2.2 AA (4.5:1 body, 3:1 large text and UI). Ratios noted inline are
  * against --ink-1, the darkest surface text sits on.
  */
@@ -20,6 +20,13 @@
   font-display: swap;
 }
 @font-face {
+  font-family: 'Grenze Gotisch';
+  src: url('/fonts/grenze-gotisch-latin-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
   font-family: 'Archivo';
   src: url('/fonts/archivo-latin-variable.woff2') format('woff2');
   font-weight: 400 700;
@@ -35,34 +42,58 @@
 }
 
 :root {
+  /*
+   * All Hallows midnight. Violet-black surfaces, bone text, pumpkin fire for
+   * actions, spectral green for live signal, witch violet for secondary
+   * marks. Ratios are against --ink-1.
+   */
   /* Surfaces */
-  --ink-0: #0b0908;
-  --ink-1: #120e0b;
-  --ink-2: #1b1511;
-  --ink-3: #261d17;
-  --ink-4: #3a2c21;
-  --line: rgb(212 173 98 / 0.22);
-  --line-strong: rgb(212 173 98 / 0.45);
+  --ink-0: #08060d;
+  --ink-1: #0e0a16;
+  --ink-2: #161021;
+  --ink-3: #211830;
+  --ink-4: #32264a;
+  --ink-0-rgb: 8 6 13;
+  --ink-1-rgb: 14 10 22;
+  --ink-3-rgb: 33 24 48;
+  --line: rgb(255 143 58 / 0.2);
+  --line-strong: rgb(255 143 58 / 0.42);
 
   /* Text */
-  --parchment: #f1e6cc; /* 15.9:1 */
-  --parchment-dim: #cdbf9f; /* 10.6:1 */
-  --parchment-faint: #a9997a; /* 6.6:1 */
-  --on-brass: #1a1208; /* on --brass 9.4:1 */
+  --parchment: #f4ecdc; /* bone, 16.6:1 */
+  --parchment-dim: #d2c7b4; /* 11.7:1 */
+  --parchment-faint: #aaa092; /* 7.6:1 */
+  --on-brass: #1c0a00; /* on --brass 8.5:1 */
 
-  /* Accents */
-  --brass: #d6ae64; /* 9.3:1 */
-  --brass-bright: #f3d690;
-  --brass-deep: #8d6a2f;
-  --verdigris: #74c2a8; /* 9.1:1 */
-  --ecto: #a8ffe0; /* 16.2:1 */
-  --ecto-glow: rgb(168 255 224 / 0.42);
-  --ember: #ffb35c; /* 10.8:1 */
-  --danger: #ff8c7a; /* 7.9:1 */
-  --ok: #8fe3a8;
-  --focus: #ffd98a;
+  /* Accents (names kept for compatibility: brass is now pumpkin fire) */
+  --brass: #ff8f3a; /* pumpkin, 8.6:1 */
+  --brass-bright: #ffc078;
+  --brass-deep: #b3541c; /* decoration only, 3.9:1 */
+  --brass-low: #f07a26; /* bottom of the primary button, on-brass 6.9:1 */
+  --brass-rgb: 255 143 58;
+  --verdigris: #7fe6a6; /* spectral green, 12.8:1 */
+  --verdigris-rgb: 127 230 166;
+  --ecto: #c2ffd6; /* 17.3:1 */
+  --ecto-rgb: 194 255 214;
+  --ecto-glow: rgb(150 255 190 / 0.42);
+  --ember: #ffb45e; /* 11.1:1 */
+  --ember-rgb: 255 180 94;
+  --danger: #ff7f86; /* 8.0:1 */
+  --danger-rgb: 255 127 134;
+  --ok: #9af0b0;
+  --ok-rgb: 154 240 176;
+  --focus: #ffd27a;
+  --hex: #c4a1ff; /* witch violet, 9.2:1 */
+  --hex-rgb: 196 161 255;
+  --hex-deep: #6a3fb5;
+  --blood: #c0182f;
+  --moon: #fff3d4;
+
+  /* Board wood and brass stay as real materials on the spirit board. */
+  --wood-brass: #e7cf98;
 
   /* Type */
+  --font-gothic: 'Grenze Gotisch', 'Fraunces', Georgia, serif;
   --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --font-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -102,7 +133,7 @@
   /* Depth */
   --shadow-1: 0 1px 0 rgb(255 240 210 / 0.05) inset, 0 10px 30px -18px rgb(0 0 0 / 0.9);
   --shadow-2: 0 1px 0 rgb(255 240 210 / 0.07) inset, 0 30px 60px -30px rgb(0 0 0 / 0.95);
-  --glow-brass: 0 0 0 1px rgb(214 174 100 / 0.35), 0 0 24px -4px rgb(214 174 100 / 0.45);
+  --glow-brass: 0 0 0 1px rgb(var(--brass-rgb) / 0.4), 0 0 28px -4px rgb(var(--brass-rgb) / 0.55);
   --glow-ecto: 0 0 32px -6px var(--ecto-glow);
 
   /* Motion */
@@ -144,16 +175,27 @@
   --ember: #ffe14d;
   --danger: #ff9e9e;
   --focus: #ffffff;
+  --hex: #ffffff;
+  --brass-rgb: 255 225 77;
+  --verdigris-rgb: 111 245 255;
+  --ecto-rgb: 111 245 255;
+  --ember-rgb: 255 225 77;
+  --danger-rgb: 255 158 158;
+  --ok-rgb: 143 255 170;
+  --hex-rgb: 255 255 255;
+  --ink-0-rgb: 0 0 0;
+  --ink-1-rgb: 0 0 0;
+  --ink-3-rgb: 20 20 20;
   --shadow-1: none;
   --shadow-2: none;
 }
 
 @media (prefers-contrast: more) {
   :root[data-theme='seance'] {
-    --parchment-dim: #f1e6cc;
-    --parchment-faint: #e2d5b8;
-    --line: rgb(241 230 204 / 0.6);
-    --line-strong: #f1e6cc;
+    --parchment-dim: #f4ecdc;
+    --parchment-faint: #e4dccb;
+    --line: rgb(244 236 220 / 0.6);
+    --line-strong: #f4ecdc;
   }
 }
 

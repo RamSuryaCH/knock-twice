@@ -323,7 +323,7 @@ export default function Settings() {
               value={s.theme}
               onChange={(theme) => set({ theme })}
               options={[
-                { value: 'seance', label: 'Candlelight' },
+                { value: 'seance', label: 'Kiroween night' },
                 { value: 'contrast', label: 'High contrast' },
               ]}
             />

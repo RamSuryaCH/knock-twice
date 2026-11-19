@@ -9,34 +9,38 @@ const favicon = readFileSync(new URL('icons/favicon.svg', pub), 'utf8');
 const font = (file) => `data:font/woff2;base64,${readFileSync(new URL(`fonts/${file}`, pub)).toString('base64')}`;
 
 const iconHtml = (size, maskable) => `<!doctype html><html><body style="margin:0;background:transparent">
-<div style="width:${size}px;height:${size}px;display:grid;place-items:center;background:${maskable ? 'radial-gradient(circle at 50% 40%,#2a1d12,#0b0908 70%)' : 'transparent'};${maskable ? '' : 'border-radius:22%;background:radial-gradient(circle at 50% 40%,#2a1d12,#0b0908 70%);'}">
+<div style="width:${size}px;height:${size}px;display:grid;place-items:center;background:${maskable ? 'radial-gradient(circle at 50% 40%,#2a1438,#08060d 70%)' : 'transparent'};${maskable ? '' : 'border-radius:22%;background:radial-gradient(circle at 50% 40%,#2a1438,#08060d 70%);'}">
 <div style="width:${maskable ? size * 0.62 : size * 0.8}px;height:${maskable ? size * 0.62 : size * 0.8}px">${favicon.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
 </div></body></html>`;
 
 const ogHtml = `<!doctype html><html><head><style>
+@font-face{font-family:G;src:url(${font('grenze-gotisch-latin-variable.woff2')});font-weight:100 900}
 @font-face{font-family:F;src:url(${font('fraunces-latin-144-italic.woff2')});font-style:italic}
-@font-face{font-family:F;src:url(${font('fraunces-latin-144-normal.woff2')})}
 @font-face{font-family:M;src:url(${font('jetbrains-mono-latin-variable.woff2')})}
 @font-face{font-family:A;src:url(${font('archivo-latin-variable.woff2')})}
-body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0b0908;color:#f1e6cc;font-family:A}
-.wrap{position:relative;width:1200px;height:630px;background:
-radial-gradient(ellipse 60% 70% at 78% 40%,rgba(255,179,92,.18),transparent 60%),
-radial-gradient(ellipse 50% 60% at 10% 90%,rgba(168,255,224,.12),transparent 65%),#0b0908}
-.copy{position:absolute;left:80px;top:70px;width:700px}
-.eye{font-family:M;letter-spacing:.2em;font-size:22px;color:#a8ffe0;text-transform:uppercase}
-h1{font-family:F;font-weight:400;font-size:96px;line-height:.95;margin:22px 0 0;letter-spacing:-.02em}
-h1 em{display:block;font-style:italic;color:#d6ae64}
-p{font-size:27px;line-height:1.4;color:#cdbf9f;margin:26px 0 0;width:620px}
-.morse{position:absolute;left:80px;bottom:40px;font-family:M;font-size:22px;letter-spacing:.35em;color:#8d6a2f}
-.mark{position:absolute;right:90px;top:120px;width:360px;height:360px;filter:drop-shadow(0 0 60px rgba(168,255,224,.35))}
-.ring{position:absolute;right:60px;top:90px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(214,174,100,.35)}
-.ring2{position:absolute;right:20px;top:50px;width:500px;height:500px;border-radius:50%;border:1px dashed rgba(214,174,100,.2)}
+body{margin:0;width:1200px;height:630px;overflow:hidden;color:#f4ecdc;font-family:A}
+.wrap{position:relative;width:1200px;height:630px;overflow:hidden;background:
+radial-gradient(circle at 930px 170px,rgba(255,226,170,.32) 0,rgba(255,170,90,.12) 120px,transparent 260px),
+linear-gradient(180deg,#06040b 0%,#120a1f 55%,#2a1030 100%)}
+.moon{position:absolute;left:840px;top:80px;width:180px;height:180px;border-radius:50%;
+background:radial-gradient(circle at 40% 38%,#fff7e2,#f2e4c2 55%,#cbb98f 100%);box-shadow:0 0 80px rgba(255,220,160,.45)}
+.moon:before{content:'';position:absolute;left:46px;top:58px;width:36px;height:30px;border-radius:50%;background:rgba(160,140,110,.35)}
+.moon:after{content:'';position:absolute;left:104px;top:104px;width:26px;height:22px;border-radius:50%;background:rgba(160,140,110,.3)}
+.copy{position:absolute;left:80px;top:70px;width:760px}
+.eye{font-family:M;letter-spacing:.2em;font-size:20px;color:#c2ffd6;text-transform:uppercase}
+h1{font-family:G;font-weight:600;font-size:132px;line-height:.9;margin:22px 0 0;text-shadow:0 0 50px rgba(255,143,58,.4)}
+h1 em{display:block;font-family:F;font-weight:400;font-style:italic;font-size:76px;margin-top:6px;color:#ff8f3a}
+p{font-size:26px;line-height:1.4;color:#d2c7b4;margin:24px 0 0;width:640px}
+.hill{position:absolute;left:0;right:0;bottom:0;height:120px}
+.morse{position:absolute;right:60px;bottom:30px;font-family:M;font-size:20px;letter-spacing:.35em;color:#ffb45e}
 </style></head><body><div class="wrap">
-<div class="ring2"></div><div class="ring"></div>
-<div class="mark">${favicon.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
-<div class="copy"><div class="eye">A seance for the senses</div>
+<div class="moon"></div>
+<svg class="hill" viewBox="0 0 1200 120" preserveAspectRatio="none" overflow="visible"><path d="M0 70 C 200 40 380 60 560 48 C 740 36 900 70 1200 52 L1200 120 L0 120Z" fill="#050309"/>
+<g fill="#050309"><rect x="700" y="-10" width="90" height="70"/><path d="M690 -6 L745 -50 L800 -6Z"/></g>
+<rect x="715" y="10" width="12" height="16" fill="#ffb648"/><rect x="760" y="10" width="12" height="16" fill="#ffd27a"/></svg>
+<div class="copy"><div class="eye">Kiroween 2026 &middot; A seance for the senses</div>
 <h1>Knock twice <em>if you can hear me.</em></h1>
-<p>Speech becomes Morse you can feel. Taps come back as a voice.</p></div>
+<p>Speech becomes Morse you can feel. Taps come back as a voice. Built for deafblind conversation.</p></div>
 <div class="morse">-.- -. --- -.-. -.- / - .-- .. -.-. .</div>
 </div></body></html>`;
 

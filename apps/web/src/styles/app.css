@@ -7,6 +7,7 @@
 }
 
 html {
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--ink-0);
@@ -24,10 +25,12 @@ body {
   font-size: var(--fs-md);
   line-height: var(--lh-body);
   color: var(--parchment);
+  /* Fallback night when WebGL is missing; the NightSky canvas covers it. */
   background:
-    radial-gradient(ellipse 80% 55% at 70% -10%, rgb(255 179 92 / 0.09), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 0% 30%, rgb(116 194 168 / 0.06), transparent 65%),
-    var(--ink-0);
+    radial-gradient(ellipse 70% 50% at 50% 110%, rgb(120 40 90 / 0.35), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 80% 10%, rgb(var(--hex-rgb) / 0.08), transparent 70%),
+    linear-gradient(180deg, #06040b 0%, #0e0818 55%, #1d0c22 100%);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-kerning: normal;
@@ -43,9 +46,10 @@ body::before {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: 50;
   pointer-events: none;
-  opacity: 0.07;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.92  0 0 0 0 0.8  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
@@ -97,7 +101,7 @@ kbd {
 }
 
 ::selection {
-  background: rgb(168 255 224 / 0.3);
+  background: rgb(var(--ecto-rgb) / 0.3);
   color: var(--parchment);
 }
 
@@ -166,10 +170,25 @@ h1:focus {
   text-wrap: balance;
 }
 
+.display,
+.h1,
+.h2 {
+  font-family: var(--font-gothic);
+  font-weight: 560;
+  letter-spacing: 0;
+}
+
 .display {
   font-size: var(--fs-display);
-  line-height: 0.98;
-  letter-spacing: -0.025em;
+  line-height: 0.95;
+}
+
+.display em,
+.h1 em,
+.h2 em {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .display em,
@@ -177,7 +196,7 @@ h1:focus {
 .h2 em {
   font-style: italic;
   color: var(--brass);
-  text-shadow: 0 0 40px rgb(214 174 100 / 0.25);
+  text-shadow: 0 0 34px rgb(var(--brass-rgb) / 0.4);
 }
 
 .display em {
@@ -222,7 +241,7 @@ h1:focus {
   font-size: var(--fs-xs);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--verdigris);
+  color: var(--hex);
   margin: 0 0 var(--s-3);
 }
 
@@ -282,7 +301,8 @@ h1:focus {
   justify-content: space-between;
   gap: var(--s-4);
   padding: var(--s-3) var(--gutter);
-  background: linear-gradient(to bottom, rgb(11 9 8 / 0.92), rgb(11 9 8 / 0.72));
+  background: linear-gradient(to bottom, rgb(var(--ink-0-rgb) / 0.9), rgb(var(--ink-0-rgb) / 0.62));
+  box-shadow: 0 1px 0 rgb(var(--brass-rgb) / 0.12), 0 12px 40px -24px rgb(var(--brass-rgb) / 0.45);
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   border-bottom: 1px solid var(--line);
@@ -302,13 +322,16 @@ h1:focus {
 }
 
 .brand-word {
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  letter-spacing: -0.01em;
+  font-family: var(--font-gothic);
+  font-weight: 600;
+  font-size: 1.55rem;
+  line-height: 1;
 }
 
 .brand-word em {
+  font-style: normal;
   color: var(--brass);
+  text-shadow: 0 0 18px rgb(var(--brass-rgb) / 0.55);
 }
 
 .brand:hover .sigil-knock {
@@ -357,7 +380,7 @@ h1:focus {
 
 .nav-link:hover {
   color: var(--parchment);
-  background: rgb(214 174 100 / 0.08);
+  background: rgb(var(--brass-rgb) / 0.08);
 }
 
 .nav-link[aria-current='page'] {
@@ -371,9 +394,23 @@ h1:focus {
     padding-block: var(--s-2);
   }
   nav[aria-label='Main'] {
-    width: 100%;
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
     overflow-x: auto;
     scrollbar-width: none;
+    scroll-padding-inline: var(--gutter);
+    /* Fade the right edge so it is clear the row scrolls. */
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  nav[aria-label='Main']::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-list::after {
+    content: '';
+    flex: none;
+    width: var(--s-6);
   }
   .nav-list {
     flex-wrap: nowrap;
@@ -499,11 +536,11 @@ main {
 .btn-primary {
   border-color: transparent;
   color: var(--on-brass);
-  background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 48%, #b98f45 100%);
+  background: linear-gradient(180deg, var(--brass-bright) 0%, var(--brass) 48%, var(--brass-low) 100%);
   box-shadow:
     0 1px 0 rgb(255 248 220 / 0.6) inset,
     0 -2px 0 rgb(0 0 0 / 0.2) inset,
-    0 8px 24px -10px rgb(214 174 100 / 0.7);
+    0 8px 24px -10px rgb(var(--brass-rgb) / 0.7);
 }
 
 .btn-primary:hover {
@@ -511,7 +548,7 @@ main {
   box-shadow:
     0 1px 0 rgb(255 248 220 / 0.6) inset,
     0 -2px 0 rgb(0 0 0 / 0.2) inset,
-    0 10px 34px -8px rgb(214 174 100 / 0.9);
+    0 10px 34px -8px rgb(var(--brass-rgb) / 0.9);
 }
 
 :root[data-theme='contrast'] .btn-primary {
@@ -556,7 +593,7 @@ main {
   padding: 0 var(--s-4);
   border-radius: var(--r-pill);
   border: 1px solid var(--line-strong);
-  background: rgb(116 194 168 / 0.08);
+  background: rgb(var(--verdigris-rgb) / 0.08);
   color: var(--parchment);
   font: inherit;
   font-size: var(--fs-sm);
@@ -569,7 +606,7 @@ main {
 
 .chip:hover {
   border-color: var(--verdigris);
-  background: rgb(116 194 168 / 0.16);
+  background: rgb(var(--verdigris-rgb) / 0.16);
 }
 
 .chip:active {
@@ -717,14 +754,14 @@ select.input {
 }
 
 .switch input:checked + .switch-track {
-  background: rgb(214 174 100 / 0.25);
+  background: rgb(var(--brass-rgb) / 0.25);
   border-color: var(--brass);
 }
 
 .switch input:checked + .switch-track::after {
   transform: translateX(18px);
   background: var(--brass);
-  box-shadow: 0 0 10px rgb(214 174 100 / 0.6);
+  box-shadow: 0 0 10px rgb(var(--brass-rgb) / 0.6);
 }
 
 .switch input:focus-visible + .switch-track {
@@ -760,7 +797,7 @@ select.input {
   position: relative;
   padding: var(--s-5);
   border-radius: var(--r-lg);
-  background: linear-gradient(180deg, rgb(38 29 23 / 0.75), rgb(18 14 11 / 0.85));
+  background: linear-gradient(180deg, rgb(var(--ink-3-rgb) / 0.75), rgb(var(--ink-1-rgb) / 0.85));
   border: 1px solid var(--line);
   box-shadow: var(--shadow-1);
 }
@@ -769,7 +806,7 @@ select.input {
   content: '';
   position: absolute;
   inset: 5px;
-  border: 1px solid rgb(214 174 100 / 0.08);
+  border: 1px solid rgb(var(--brass-rgb) / 0.08);
   border-radius: calc(var(--r-lg) - 5px);
   pointer-events: none;
 }
@@ -783,13 +820,13 @@ select.input {
   padding: var(--s-4) var(--s-5);
   border-radius: var(--r-md);
   border: 1px solid var(--danger);
-  background: rgb(255 140 122 / 0.08);
+  background: rgb(var(--danger-rgb) / 0.08);
   margin-bottom: var(--s-5);
 }
 
 .alert-warn {
   border-color: var(--ember);
-  background: rgb(255 179 92 / 0.08);
+  background: rgb(var(--ember-rgb) / 0.08);
   margin-top: var(--s-3);
 }
 
@@ -895,7 +932,7 @@ select.input {
   position: absolute;
   inset: 10% 15% -6%;
   z-index: -1;
-  background: radial-gradient(ellipse, rgb(255 179 92 / 0.18), transparent 70%);
+  background: radial-gradient(ellipse, rgb(var(--ember-rgb) / 0.18), transparent 70%);
   filter: blur(20px);
 }
 
@@ -1212,154 +1249,7 @@ select.input {
 
 /* ============================================================ sections */
 
-.ages-list {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--s-4);
-  counter-reset: age;
-}
-
-.age-card {
-  position: relative;
-  padding: var(--s-5);
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgb(38 29 23 / 0.55), rgb(18 14 11 / 0.6));
-  transition:
-    transform var(--dur-2) var(--ease-out),
-    border-color var(--dur-2) var(--ease-out);
-}
-
-.age-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--line-strong);
-}
-
-.age-card:last-child {
-  border-color: rgb(168 255 224 / 0.35);
-  box-shadow: var(--glow-ecto);
-}
-
-.age-year {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  margin-bottom: var(--s-4);
-}
-
-.age-year > span:first-child {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: var(--fs-2xl);
-  line-height: 1;
-  color: var(--brass);
-}
-
-.age-card:last-child .age-year > span:first-child {
-  color: var(--ecto);
-}
-
-.age-morse {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.15em;
-  color: var(--parchment-faint);
-}
-
-.age-card p:last-child {
-  margin: 0;
-  color: var(--parchment-dim);
-  font-size: var(--fs-sm);
-}
-
-.steps {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--s-5);
-}
-
-.step {
-  position: relative;
-  padding-top: var(--s-5);
-  border-top: 1px solid var(--line-strong);
-}
-
-.step-num {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  color: var(--verdigris);
-  margin-bottom: var(--s-3);
-}
-
-.step p {
-  color: var(--parchment-dim);
-  margin: 0;
-}
-
-.mode-grid {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-4);
-}
-
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-  padding: var(--s-5);
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line);
-  background: var(--ink-2);
-}
-
-.mode-card p {
-  color: var(--parchment-dim);
-  flex: 1;
-}
-
-.mode-feature {
-  background:
-    radial-gradient(ellipse at 20% 0%, rgb(168 255 224 / 0.12), transparent 60%),
-    linear-gradient(180deg, var(--ink-3), var(--ink-2));
-  border-color: rgb(168 255 224 / 0.3);
-}
-
-@media (max-width: 1000px) {
-  .mode-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .mode-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.principle-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--s-5) var(--s-6);
-  margin: 0;
-}
-
-.principle-grid dt {
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  color: var(--brass);
-  margin-bottom: var(--s-2);
-}
-
-.principle-grid dd {
-  margin: 0;
-  color: var(--parchment-dim);
-  font-size: var(--fs-sm);
-}
+/* Landing sections (graves, ritual, lantern, tarot, charms) live in the Kiroween block at the end of this file. */
 
 /* ============================================================ capabilities */
 
@@ -1367,7 +1257,7 @@ select.input {
   padding: var(--s-5);
   border-radius: var(--r-lg);
   border: 1px dashed var(--line-strong);
-  background: rgb(18 14 11 / 0.6);
+  background: rgb(var(--ink-1-rgb) / 0.6);
 }
 
 .caps-list {
@@ -1466,14 +1356,14 @@ select.input {
   min-height: 260px;
   padding: var(--s-5);
   border-radius: var(--r-xl);
-  border: 1px solid rgb(168 255 224 / 0.3);
+  border: 1px solid rgb(var(--ecto-rgb) / 0.3);
   background:
-    radial-gradient(circle at 50% 45%, rgb(168 255 224 / 0.1), transparent 60%),
-    radial-gradient(circle at 50% 120%, rgb(214 174 100 / 0.12), transparent 60%),
+    radial-gradient(circle at 50% 45%, rgb(var(--ecto-rgb) / 0.1), transparent 60%),
+    radial-gradient(circle at 50% 120%, rgb(var(--brass-rgb) / 0.12), transparent 60%),
     var(--ink-1);
   box-shadow:
     inset 0 0 0 1px rgb(0 0 0 / 0.5),
-    inset 0 20px 60px -30px rgb(168 255 224 / 0.25),
+    inset 0 20px 60px -30px rgb(var(--ecto-rgb) / 0.25),
     var(--shadow-2);
   touch-action: none;
   user-select: none;
@@ -1495,7 +1385,7 @@ select.input {
   width: 148px;
   height: 148px;
   border-radius: 50%;
-  border: 2px solid rgb(168 255 224 / 0.35);
+  border: 2px solid rgb(var(--ecto-rgb) / 0.35);
   box-shadow:
     0 0 40px -8px var(--ecto-glow),
     inset 0 0 30px -10px var(--ecto-glow);
@@ -1522,13 +1412,13 @@ select.input {
   animation: none;
   transform: scale(0.9);
   border-color: var(--ecto);
-  background: rgb(168 255 224 / 0.16);
+  background: rgb(var(--ecto-rgb) / 0.16);
 }
 
 .tappad.is-armed .tappad-ring {
   border-color: var(--brass);
-  background: rgb(214 174 100 / 0.22);
-  box-shadow: 0 0 60px -6px rgb(214 174 100 / 0.8);
+  background: rgb(var(--brass-rgb) / 0.22);
+  box-shadow: 0 0 60px -6px rgb(var(--brass-rgb) / 0.8);
   transform: scale(1.12);
 }
 
@@ -1539,7 +1429,7 @@ select.input {
 .tappad-ripple {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 50%, rgb(168 255 224 / 0.22), transparent 55%);
+  background: radial-gradient(circle at 50% 50%, rgb(var(--ecto-rgb) / 0.22), transparent 55%);
   opacity: 0;
   transition: opacity 120ms linear;
 }
@@ -1564,7 +1454,7 @@ select.input {
   letter-spacing: 0.12em;
   line-height: 1.1;
   color: var(--parchment);
-  text-shadow: 0 0 24px rgb(168 255 224 / 0.35);
+  text-shadow: 0 0 24px rgb(var(--ecto-rgb) / 0.35);
   overflow-wrap: anywhere;
 }
 
@@ -1608,7 +1498,7 @@ select.input {
   color: var(--verdigris);
   padding: var(--s-1) var(--s-3);
   border-radius: var(--r-pill);
-  border: 1px solid rgb(116 194 168 / 0.4);
+  border: 1px solid rgb(var(--verdigris-rgb) / 0.4);
 }
 
 .tappad-predictions {
@@ -1668,13 +1558,13 @@ select.input {
 .mic.is-listening {
   border-color: var(--danger);
   color: var(--danger);
-  box-shadow: 0 0 0 4px rgb(255 140 122 / 0.15);
+  box-shadow: 0 0 0 4px rgb(var(--danger-rgb) / 0.15);
   animation: mic-pulse 1.4s ease-in-out infinite;
 }
 
 @keyframes mic-pulse {
   50% {
-    box-shadow: 0 0 0 10px rgb(255 140 122 / 0.05);
+    box-shadow: 0 0 0 10px rgb(var(--danger-rgb) / 0.05);
   }
 }
 
@@ -1703,7 +1593,7 @@ select.input {
   gap: var(--s-1);
   padding: var(--s-3) var(--s-4);
   border-left: 3px solid var(--verdigris);
-  background: rgb(116 194 168 / 0.07);
+  background: rgb(var(--verdigris-rgb) / 0.07);
   border-radius: 0 var(--r-md) var(--r-md) 0;
 }
 
@@ -1735,7 +1625,7 @@ select.input {
 }
 
 .chip-phrase {
-  background: rgb(214 174 100 / 0.06);
+  background: rgb(var(--brass-rgb) / 0.06);
 }
 
 .thread {
@@ -1781,9 +1671,9 @@ select.input {
 .bubble-tapper {
   justify-self: end;
   border-bottom-right-radius: var(--r-sm);
-  border-color: rgb(168 255 224 / 0.4);
+  border-color: rgb(var(--ecto-rgb) / 0.4);
   background:
-    radial-gradient(ellipse at 100% 0%, rgb(168 255 224 / 0.12), transparent 70%),
+    radial-gradient(ellipse at 100% 0%, rgb(var(--ecto-rgb) / 0.12), transparent 70%),
     var(--ink-2);
 }
 
@@ -1827,7 +1717,7 @@ select.input {
   font-size: var(--fs-sm);
   color: var(--parchment-faint);
   text-decoration: line-through;
-  text-decoration-color: rgb(214 174 100 / 0.5);
+  text-decoration-color: rgb(var(--brass-rgb) / 0.5);
 }
 
 .bubble .btn {
@@ -1883,7 +1773,7 @@ select.input {
 .lesson-tab.is-current {
   border-color: var(--brass);
   color: var(--parchment);
-  background: rgb(214 174 100 / 0.1);
+  background: rgb(var(--brass-rgb) / 0.1);
 }
 
 .lesson-tab.is-current .lesson-num {
@@ -1893,7 +1783,7 @@ select.input {
 }
 
 .lesson-tab.is-done .lesson-num {
-  background: rgb(143 227 168 / 0.15);
+  background: rgb(var(--ok-rgb) / 0.15);
   border-color: var(--ok);
   color: var(--ok);
 }
@@ -1953,7 +1843,7 @@ select.input {
 
 .lesson-result.is-done {
   border: 1px solid var(--ok);
-  background: rgb(143 227 168 / 0.08);
+  background: rgb(var(--ok-rgb) / 0.08);
   animation: bubble-in var(--dur-3) var(--ease-spring) both;
 }
 
@@ -2252,7 +2142,7 @@ select.input {
 .role-option.is-checked,
 .choice-option.is-checked {
   border-color: var(--brass);
-  background: rgb(214 174 100 / 0.12);
+  background: rgb(var(--brass-rgb) / 0.12);
   box-shadow: inset 0 0 0 1px var(--brass);
 }
 
@@ -2385,7 +2275,7 @@ select.input {
 
 .qr {
   border-radius: var(--r-md);
-  box-shadow: 0 0 0 6px rgb(214 174 100 / 0.15);
+  box-shadow: 0 0 0 6px rgb(var(--brass-rgb) / 0.15);
 }
 
 .kv {
@@ -2647,4 +2537,1072 @@ select.input {
   .nav-link[aria-current='page'] {
     outline: 2px solid Highlight;
   }
+}
+
+/* ============================================================ kiroween night */
+/*
+ * The Halloween layer: night sky, skyline, bats, graves, candles, lantern,
+ * tarot cards and charms. Everything here is decoration over real content:
+ * it never carries meaning alone, it stops under reduced motion, and the
+ * high contrast theme removes it.
+ */
+
+.shell {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+.night-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+  max-width: none;
+  pointer-events: none;
+}
+
+.night-sky[data-fallback='true'],
+:root[data-theme='contrast'] .night-sky {
+  display: none;
+}
+
+.footer-farewell {
+  font-family: var(--font-gothic);
+  font-size: var(--fs-lg);
+  color: var(--brass);
+  margin: 0;
+}
+
+.section-lede {
+  color: var(--parchment-dim);
+  max-width: 36rem;
+  margin-top: calc(-1 * var(--s-2));
+}
+
+.site-footer {
+  background: linear-gradient(180deg, transparent, rgb(var(--ink-0-rgb) / 0.85) 40%);
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.hero {
+  min-height: min(100svh, 940px);
+  padding-bottom: clamp(9rem, 19vw, 17rem);
+  align-items: start;
+  padding-top: clamp(2.5rem, 6vw, 5.5rem);
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-title {
+  margin-bottom: 0;
+}
+
+.hero-title-gothic {
+  display: block;
+  font-size: 1.12em;
+  line-height: 0.92;
+  color: var(--parchment);
+  text-shadow:
+    0 0 1px rgb(var(--ink-0-rgb) / 0.9),
+    0 0 42px rgb(var(--brass-rgb) / 0.35),
+    0 0 90px rgb(var(--hex-rgb) / 0.25);
+  white-space: nowrap;
+}
+
+.hero-title em {
+  font-size: 0.74em;
+  margin-top: 0.12em;
+}
+
+.spirit-letter {
+  display: inline-block;
+  animation: spirit-in 1100ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 75ms + 150ms);
+}
+
+/* Two letters keep fading in and out, like a candle in a draught. */
+.spirit-letter:nth-child(3) {
+  animation:
+    spirit-in 1100ms var(--ease-out) both calc(var(--i) * 75ms + 150ms),
+    ghost-flicker 9s ease-in-out 3s infinite;
+}
+
+.spirit-letter:nth-child(10) {
+  animation:
+    spirit-in 1100ms var(--ease-out) both calc(var(--i) * 75ms + 150ms),
+    ghost-flicker 13s ease-in-out 6s infinite;
+}
+
+@keyframes spirit-in {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: translateY(0.25em) scale(1.12);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(1px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes ghost-flicker {
+  0%,
+  86%,
+  100% {
+    opacity: 1;
+  }
+  89% {
+    opacity: 0.35;
+  }
+  91% {
+    opacity: 0.9;
+  }
+  93% {
+    opacity: 0.5;
+  }
+}
+
+.hero-stage {
+  z-index: 1;
+}
+
+.hero-stage .apparatus-board {
+  animation: board-float 7s ease-in-out infinite;
+}
+
+.hero-stage .apparatus-board::after {
+  inset: 4% 8% -12%;
+  background: radial-gradient(ellipse, rgb(var(--ecto-rgb) / 0.16), rgb(var(--brass-rgb) / 0.12) 45%, transparent 72%);
+  filter: blur(26px);
+}
+
+@keyframes board-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(0.6deg);
+  }
+}
+
+.stage-actions {
+  gap: var(--s-2) var(--s-3);
+}
+
+.stage-status {
+  flex-basis: 100%;
+}
+
+.knock-door-icon {
+  font-size: 1.3em;
+  letter-spacing: 0.15em;
+  line-height: 1;
+}
+
+.skyline.hero-skyline {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  width: max(100vw, 1100px);
+  max-width: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.hero-ecto {
+  z-index: 0;
+}
+
+.hero-bats {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100vw;
+  height: 70%;
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+@media (max-width: 920px) {
+  .hero {
+    padding-bottom: clamp(7rem, 30vw, 12rem);
+  }
+  .hero-title-gothic {
+    white-space: normal;
+  }
+}
+
+/* ---------------------------------------------------------------- skyline */
+
+.skyline {
+  position: relative;
+  aspect-ratio: 1600 / 420;
+  color: #050309;
+}
+
+.skyline-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.skyline-ink {
+  fill: #050309;
+}
+
+.skyline-wire {
+  stroke: #1b1228;
+  transition:
+    stroke 60ms linear,
+    filter 60ms linear;
+}
+
+/* Small, low-contrast change: the wire carries the signal, it never flashes. */
+.skyline.is-keyed .skyline-wire {
+  stroke: rgb(var(--ecto-rgb) / 0.5);
+}
+
+.skyline-window {
+  opacity: 0.78;
+  animation: window-breathe 5s ease-in-out infinite;
+}
+
+.skyline-window-tower {
+  animation-duration: 7s;
+  animation-delay: -2s;
+}
+
+.skyline-window-key {
+  opacity: 0.5;
+  animation: none;
+  transition: opacity 60ms linear;
+}
+
+.skyline-window-halo {
+  opacity: 0.2;
+  transition: opacity 60ms linear;
+}
+
+.skyline.is-keyed .skyline-window-key {
+  opacity: 1;
+}
+
+.skyline.is-keyed .skyline-window-halo {
+  opacity: 0.95;
+}
+
+@keyframes window-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  40% {
+    opacity: 0.6;
+  }
+  55% {
+    opacity: 0.85;
+  }
+}
+
+/* ---------------------------------------------------------------- pumpkin */
+
+.pumpkin {
+  overflow: visible;
+}
+
+.pumpkin-halo {
+  opacity: 0.1;
+  filter: blur(8px);
+  transition: opacity 60ms linear;
+}
+
+.pumpkin-face {
+  animation: pumpkin-flicker 3.2s ease-in-out infinite;
+  transition: filter 60ms linear;
+}
+
+.pumpkin.is-lit .pumpkin-halo {
+  opacity: 0.55;
+}
+
+.pumpkin.is-lit .pumpkin-face {
+  filter: brightness(1.35) drop-shadow(0 0 6px #ffc24a);
+}
+
+@keyframes pumpkin-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.82;
+  }
+  48% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.86;
+  }
+}
+
+/* ---------------------------------------------------------------- bats */
+
+.bats {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bat {
+  position: absolute;
+  left: 0;
+  display: block;
+  width: calc(56px * var(--bat-scale, 1));
+  animation: bat-fly 20s linear infinite;
+  will-change: transform;
+}
+
+.bat svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.bat-body {
+  fill: #050309;
+  stroke: rgb(var(--brass-rgb) / 0.35);
+  stroke-width: 0.6;
+  transform-box: fill-box;
+  transform-origin: 50% 40%;
+  animation: bat-flap 0.3s ease-in-out infinite alternate;
+}
+
+@keyframes bat-fly {
+  0% {
+    transform: translate(-12vw, 0) rotate(4deg);
+  }
+  25% {
+    transform: translate(22vw, -3vh) rotate(-6deg);
+  }
+  50% {
+    transform: translate(50vw, 2vh) rotate(5deg);
+  }
+  75% {
+    transform: translate(80vw, -4vh) rotate(-4deg);
+  }
+  100% {
+    transform: translate(112vw, 1vh) rotate(3deg);
+  }
+}
+
+@keyframes bat-flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.3);
+  }
+}
+
+/* ---------------------------------------------------------------- graves */
+
+.graves {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--s-5) var(--s-4);
+  align-items: end;
+}
+
+.grave {
+  position: relative;
+  transform: translateY(28px);
+  transition: transform 900ms var(--ease-out);
+  transition-delay: calc(var(--i) * 140ms);
+}
+
+.graves.is-shown .grave {
+  transform: none;
+}
+
+.grave-stone {
+  position: relative;
+  padding: var(--s-7) var(--s-5) var(--s-5);
+  border-radius: 46% 46% 10px 10px / 18% 18% 10px 10px;
+  background:
+    radial-gradient(ellipse 60% 18% at 12% 100%, rgb(86 120 60 / 0.35), transparent 70%),
+    radial-gradient(ellipse 50% 14% at 92% 100%, rgb(86 120 60 / 0.25), transparent 70%),
+    radial-gradient(ellipse 90% 60% at 30% 0%, rgb(255 255 255 / 0.06), transparent 60%),
+    linear-gradient(172deg, #2d2638 0%, #201a29 55%, #15111c 100%);
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.06),
+    inset 0 -18px 30px -18px rgb(0 0 0 / 0.8),
+    0 30px 50px -30px rgb(0 0 0 / 0.95);
+  text-align: center;
+  color: var(--parchment-dim);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.7);
+}
+
+/* A carved inner border, like a headstone panel. */
+.grave-stone::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: inherit;
+  border: 1px solid rgb(0 0 0 / 0.45);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.05);
+  pointer-events: none;
+}
+
+.grave-epitaph {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--parchment-faint);
+  margin-bottom: var(--s-2);
+}
+
+.grave-year {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: center;
+  margin-bottom: var(--s-3);
+}
+
+.grave-year > span:first-child {
+  font-family: var(--font-gothic);
+  font-weight: 600;
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  color: var(--parchment);
+}
+
+.grave-morse {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.12em;
+  color: var(--parchment-faint);
+}
+
+.grave-title {
+  color: var(--parchment);
+}
+
+.grave-span {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ember);
+  margin-bottom: var(--s-3);
+}
+
+.grave-body {
+  font-size: var(--fs-sm);
+  color: var(--parchment-dim);
+  margin: 0;
+}
+
+.grave-mound {
+  height: 18px;
+  margin: -6px -6% 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #1a1424, #07050b 70%);
+}
+
+.grave.is-risen .grave-stone {
+  background:
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgb(var(--ecto-rgb) / 0.16), transparent 70%),
+    linear-gradient(172deg, #1f2d2a 0%, #17201f 55%, #0f1514 100%);
+  border-color: rgb(var(--ecto-rgb) / 0.4);
+  box-shadow:
+    inset 0 2px 0 rgb(var(--ecto-rgb) / 0.15),
+    0 0 50px -10px rgb(var(--ecto-rgb) / 0.4),
+    0 30px 50px -30px rgb(0 0 0 / 0.95);
+  animation: risen-float 6s ease-in-out infinite;
+}
+
+/* The crack the dead climbed out of. */
+.grave.is-risen .grave-stone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 3px;
+  height: 34%;
+  background: linear-gradient(var(--ecto), transparent);
+  clip-path: polygon(0 0, 100% 0, 40% 22%, 100% 44%, 20% 70%, 80% 100%, 0 100%, 60% 70%, 0 44%, 60% 22%);
+  transform: translateX(-50%) scaleX(2.4);
+  filter: drop-shadow(0 0 6px var(--ecto));
+  opacity: 0.85;
+}
+
+.grave.is-risen .grave-epitaph,
+.grave.is-risen .grave-span {
+  color: var(--ecto);
+}
+
+.grave.is-risen .grave-year > span:first-child {
+  color: var(--ecto);
+  text-shadow: 0 0 24px var(--ecto-glow);
+}
+
+@keyframes risen-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------------------------------------------------------------- ritual */
+
+.ritual {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--s-5);
+}
+
+.ritual-step {
+  position: relative;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.ritual-step p {
+  color: var(--parchment-dim);
+  margin: 0;
+}
+
+.ritual-candle {
+  margin: calc(-1 * var(--s-7)) 0 var(--s-2);
+  width: auto;
+}
+
+.ritual .candle-flame,
+.ritual .candle-halo {
+  transition: opacity 700ms var(--ease-out);
+  transition-delay: calc(var(--i) * 450ms + 200ms);
+}
+
+.ritual:not(.is-shown) .candle-flame,
+.ritual:not(.is-shown) .candle-halo {
+  opacity: 0;
+}
+
+.ritual .step-num {
+  color: var(--brass);
+}
+
+/* ---------------------------------------------------------------- lantern */
+
+.lantern-wall {
+  --lx: 50%;
+  --ly: 50%;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  padding: var(--s-6) var(--s-5);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(ellipse at 50% 120%, rgb(var(--hex-rgb) / 0.08), transparent 60%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.015) 0 2px, transparent 2px 46px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.25) 0 2px, transparent 2px 92px),
+    #0c0912;
+  box-shadow: inset 0 0 80px rgb(0 0 0 / 0.8);
+}
+
+.lantern-words {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+
+.lantern-word {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: start;
+}
+
+.lantern-code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.18em;
+  color: var(--ecto);
+  text-shadow: 0 0 14px var(--ecto-glow);
+}
+
+.lantern-name {
+  font-family: var(--font-gothic);
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  line-height: 1.1;
+  color: var(--parchment);
+}
+
+.lantern-meaning {
+  font-size: var(--fs-sm);
+  color: var(--parchment-dim);
+}
+
+.lantern-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle 220px at var(--lx) var(--ly), rgb(var(--ember-rgb) / 0.2), rgb(var(--brass-rgb) / 0.06) 50%, transparent 75%);
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lantern-wall:not(.is-lit) .lantern-words {
+    -webkit-mask-image: radial-gradient(circle 190px at var(--lx) var(--ly), #000 35%, rgb(0 0 0 / 0.42) 100%);
+    mask-image: radial-gradient(circle 190px at var(--lx) var(--ly), #000 35%, rgb(0 0 0 / 0.42) 100%);
+  }
+  .lantern-wall.is-hovering .lantern-glow {
+    opacity: 1;
+  }
+}
+
+.lantern-wall.is-lit .lantern-glow {
+  opacity: 0.6;
+  background: radial-gradient(ellipse at 50% 40%, rgb(var(--ember-rgb) / 0.14), transparent 70%);
+}
+
+.lantern-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-4);
+}
+
+.lantern-foot p {
+  margin: 0;
+  max-width: 40rem;
+}
+
+/* ---------------------------------------------------------------- tarot */
+
+.tarot-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-5);
+  perspective: 1200px;
+}
+
+.tarot {
+  display: flex;
+}
+
+.tarot-face {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--s-5) var(--s-4) var(--s-5);
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(var(--hex-rgb) / 0.1) 45%, rgb(var(--brass-rgb) / 0.12) 55%, transparent 70%) 120% 0 / 260% 100% no-repeat,
+    radial-gradient(ellipse at 50% 0%, rgb(var(--hex-rgb) / 0.12), transparent 60%),
+    linear-gradient(180deg, #1c1429, #110c1a);
+  box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.95);
+  transform-style: preserve-3d;
+  transition:
+    transform 500ms var(--ease-out),
+    background-position 900ms var(--ease-out),
+    box-shadow 500ms var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+/* Ornate inner frame with corner pips. */
+.tarot-face::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--brass-rgb) / 0.22);
+  background:
+    radial-gradient(circle at 10px 10px, rgb(var(--brass-rgb) / 0.7) 0 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 10px) 10px, rgb(var(--brass-rgb) / 0.7) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 10px calc(100% - 10px), rgb(var(--brass-rgb) / 0.7) 0 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), rgb(var(--brass-rgb) / 0.7) 0 2px, transparent 2.5px);
+  pointer-events: none;
+}
+
+.tarot-face:hover,
+.tarot-face:focus-within {
+  transform: translateY(-8px) rotateX(5deg) rotateY(-3deg);
+  background-position:
+    -20% 0,
+    0 0,
+    0 0;
+  border-color: var(--brass);
+  box-shadow:
+    0 34px 60px -30px rgb(0 0 0 / 0.95),
+    0 0 40px -10px rgb(var(--brass-rgb) / 0.45);
+}
+
+.tarot-numeral {
+  font-family: var(--font-gothic);
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  color: var(--brass);
+  margin: 0;
+  line-height: 1;
+}
+
+.tarot-art {
+  width: min(120px, 70%);
+  height: auto;
+  margin: var(--s-3) 0 var(--s-2);
+  color: var(--brass-bright);
+  filter: drop-shadow(0 0 10px rgb(var(--brass-rgb) / 0.35));
+}
+
+.tarot-arcana {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hex);
+  margin-bottom: var(--s-2);
+}
+
+.tarot-title {
+  margin-bottom: var(--s-2);
+}
+
+.tarot-body {
+  color: var(--parchment-dim);
+  font-size: var(--fs-sm);
+  flex: 1;
+}
+
+.tarot-cta {
+  position: relative;
+  z-index: 1;
+}
+
+.tarot-feature .tarot-face {
+  border-color: rgb(var(--ecto-rgb) / 0.5);
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(var(--ecto-rgb) / 0.12) 45%, rgb(var(--brass-rgb) / 0.12) 55%, transparent 70%) 120% 0 / 260% 100% no-repeat,
+    radial-gradient(ellipse at 50% 0%, rgb(var(--ecto-rgb) / 0.16), transparent 60%),
+    linear-gradient(180deg, #1a1a28, #0f0c19);
+  box-shadow:
+    0 24px 50px -30px rgb(0 0 0 / 0.95),
+    0 0 40px -14px rgb(var(--ecto-rgb) / 0.45);
+}
+
+.tarot-feature .tarot-art {
+  color: var(--ecto);
+  filter: drop-shadow(0 0 12px var(--ecto-glow));
+}
+
+.tarot-flame {
+  fill: currentColor;
+  fill-opacity: 0.25;
+}
+
+@media (max-width: 1000px) {
+  .tarot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .tarot-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- charms */
+
+.charm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--s-5) var(--s-6);
+  margin: 0;
+}
+
+.charm dt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  color: var(--parchment);
+  margin-bottom: var(--s-2);
+}
+
+.charm-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--hex-rgb) / 0.5);
+  background: radial-gradient(circle, rgb(var(--hex-rgb) / 0.18), transparent 70%);
+  color: var(--hex);
+  font-size: 1rem;
+  box-shadow: 0 0 18px -4px rgb(var(--hex-rgb) / 0.6);
+}
+
+.charm dd {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: var(--fs-sm);
+}
+
+/* ---------------------------------------------------------------- cobwebs */
+
+.tarot-face::after,
+.capabilities::after,
+.lantern-wall::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 92px;
+  height: 92px;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M0 0L110.0 0.0M0 0L106.7 26.6M0 0L95.3 55.0M0 0L76.4 79.1M0 0L51.6 97.1M0 0L22.9 107.6M0 0L0.0 110.0M14.0 0.0Q11.9 1.5 13.6 3.4Q11.1 4.5 12.1 7.0Q9.4 7.3 9.7 10.1Q7.0 9.6 6.6 12.4Q4.1 11.2 2.9 13.7Q1.3 11.9 0.0 14.0M26.0 0.0Q22.0 2.7 25.2 6.3Q20.5 8.3 22.5 13.0Q17.4 13.6 18.1 18.7Q13.0 17.9 12.2 23.0Q7.6 20.8 5.4 25.4Q2.3 22.1 0.0 26.0M40.0 0.0Q33.9 4.2 38.8 9.7Q31.6 12.8 34.6 20.0Q26.8 21.0 27.8 28.8Q20.0 27.6 18.8 35.3Q11.7 32.0 8.3 39.1Q3.6 34.0 0.0 40.0M55.0 0.0Q46.6 5.7 53.4 13.3Q43.4 17.5 47.6 27.5Q36.9 28.8 38.2 39.6Q27.5 37.9 25.8 48.6Q16.0 44.0 11.4 53.8Q4.9 46.8 0.0 55.0M71.0 0.0Q60.2 7.4 68.9 17.2Q56.1 22.7 61.5 35.5Q47.6 37.2 49.3 51.1Q35.5 48.9 33.3 62.7Q20.7 56.8 14.8 69.4Q6.3 60.4 0.0 71.0M88.0 0.0Q74.6 9.2 85.4 21.3Q69.5 28.1 76.2 44.0Q59.1 46.1 61.1 63.3Q44.1 60.6 41.3 77.7Q25.6 70.4 18.3 86.1Q7.9 74.9 0.0 88.0' fill='none' stroke='%23f4ecdc' stroke-opacity='0.32' stroke-width='0.55'/></svg>")
+    no-repeat top right / 100% 100%;
+  transform: scaleX(-1);
+  border-top-right-radius: inherit;
+}
+
+.tarot:nth-child(odd) .tarot-face::after {
+  display: none;
+}
+
+.capabilities {
+  position: relative;
+}
+
+/* ---------------------------------------------------------------- theme opt-outs */
+
+:root[data-theme='contrast'] .bats,
+:root[data-theme='contrast'] .hero-skyline,
+:root[data-theme='contrast'] .tarot-face::after,
+:root[data-theme='contrast'] .capabilities::after,
+:root[data-theme='contrast'] .lantern-wall::after,
+:root[data-theme='contrast'] .lantern-glow {
+  display: none;
+}
+
+:root[data-theme='contrast'] .hero-title-gothic,
+:root[data-theme='contrast'] .lantern-code,
+:root[data-theme='contrast'] .brand-word em {
+  text-shadow: none;
+}
+
+:root[data-theme='contrast'] .grave-stone,
+:root[data-theme='contrast'] .grave.is-risen .grave-stone,
+:root[data-theme='contrast'] .tarot-face,
+:root[data-theme='contrast'] .tarot-feature .tarot-face,
+:root[data-theme='contrast'] .lantern-wall {
+  background: #000;
+  border: 2px solid #fff;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+:root[data-theme='contrast'] .lantern-words {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+
+:root[data-motion='reduce'] .bats {
+  display: none;
+}
+
+:root[data-motion='reduce'] .grave,
+:root[data-motion='reduce'] .tarot-face:hover,
+:root[data-motion='reduce'] .tarot-face:focus-within {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .bats {
+    display: none;
+  }
+  :root:not([data-motion='full']) .grave,
+  :root:not([data-motion='full']) .tarot-face:hover,
+  :root:not([data-motion='full']) .tarot-face:focus-within {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- hero scene (overrides the split hero) */
+
+.hero.hero-scene {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--page-max);
+  min-height: min(100svh, 980px);
+  padding-top: clamp(3rem, 9vh, 7rem);
+  padding-bottom: clamp(12rem, 24vw, 22rem);
+}
+
+.hero-scene .hero-copy {
+  max-width: 46rem;
+}
+
+.hero-scene .hero-title-gothic {
+  font-size: 1.28em;
+}
+
+.hero-scroll {
+  position: absolute;
+  left: 50%;
+  bottom: var(--s-5);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: rgb(var(--ink-0-rgb) / 0.55);
+  color: var(--brass);
+  text-decoration: none;
+  transform: translateX(-50%);
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+  writing-mode: vertical-lr;
+  animation: scroll-knock 2.6s var(--ease-out) infinite;
+}
+
+.hero-scroll:hover {
+  color: var(--brass-bright);
+  border-color: var(--brass);
+}
+
+@keyframes scroll-knock {
+  0%,
+  60%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  66% {
+    transform: translateX(-50%) translateY(4px);
+  }
+  72% {
+    transform: translateX(-50%) translateY(0);
+  }
+  78% {
+    transform: translateX(-50%) translateY(4px);
+  }
+  84% {
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.section.table {
+  padding-top: var(--s-7);
+}
+
+.table-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-7);
+}
+
+.table-copy .stage-actions {
+  margin-top: var(--s-5);
+}
+
+@media (max-width: 920px) {
+  .table-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero.hero-scene {
+    min-height: 0;
+  }
+  .hero-scroll {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- tap pad: summoning circle */
+/* Static etched rings around the key. They brighten on press but never move. */
+
+.tappad-surface::before,
+.tappad-surface::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: opacity 90ms linear;
+}
+
+.tappad-surface::before {
+  width: 236px;
+  height: 236px;
+  margin: -118px 0 0 -118px;
+  background: repeating-conic-gradient(from 0deg, rgb(var(--brass-rgb) / 0.55) 0 1.4deg, transparent 1.4deg 7.5deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 106px, #000 107px, #000 116px, transparent 117px);
+  mask-image: radial-gradient(circle, transparent 106px, #000 107px, #000 116px, transparent 117px);
+  opacity: 0.55;
+}
+
+.tappad-surface::after {
+  width: 290px;
+  height: 290px;
+  margin: -145px 0 0 -145px;
+  border: 1px dashed rgb(var(--hex-rgb) / 0.35);
+  box-shadow: inset 0 0 0 10px rgb(var(--hex-rgb) / 0.03);
+  opacity: 0.8;
+}
+
+.tappad.is-pressed .tappad-surface::before {
+  opacity: 1;
+}
+
+.tappad.is-armed .tappad-surface::after {
+  border-color: var(--brass);
+}
+
+:root[data-theme='contrast'] .tappad-surface::before,
+:root[data-theme='contrast'] .tappad-surface::after {
+  display: none;
+}
+
+/* Low vision: the headline is never blurred, faded or flickering. */
+:root[data-theme='contrast'] .spirit-letter {
+  animation: none;
 }

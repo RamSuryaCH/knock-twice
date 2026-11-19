@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { setHauntKeyDown } from '../lib/haunt';
 import { useReducedMotion } from '../lib/motion';
 import { browserClock } from '../output/clock';
 import { IDLE_VIEW, reduce, type PlayerView } from '../output/player';
@@ -19,11 +20,14 @@ export default function Apparatus({
   idleText,
   tapeLabel,
   className,
+  publishKey = false,
 }: {
   view?: PlayerView;
   idleText?: string;
   tapeLabel?: string;
   className?: string;
+  /** Share the key state with the scenery (house window, wire, pumpkins). */
+  publishKey?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [loopView, setLoopView] = useState<PlayerView>(IDLE_VIEW);
@@ -56,6 +60,12 @@ export default function Apparatus({
   } else shown = idleText !== undefined ? loopView : IDLE_VIEW;
 
   const target = shown.current === null ? null : shown.current;
+  const keyDown = shown.keyDown;
+  useEffect(() => {
+    if (!publishKey) return;
+    setHauntKeyDown(keyDown);
+  }, [publishKey, keyDown]);
+  useEffect(() => (publishKey ? () => setHauntKeyDown(false) : undefined), [publishKey]);
   return (
     <div className={`apparatus ${className ?? ''}`} aria-hidden="true">
       <div className="apparatus-board">

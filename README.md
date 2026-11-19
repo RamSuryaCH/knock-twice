@@ -10,7 +10,7 @@ Speech goes in. Morse comes out as vibration. Taps come back as a voice.
 - Built for Kiroween 2026, category **Resurrection**, by Ram Surya Chelluboyina
   ([@RamSuryaCH](https://github.com/RamSuryaCH)), a solo student entrant from India.
 
-![Landing page: a candlelit seance table with a spirit board and telegraph key](docs/screenshots/01-landing.png)
+![Landing page: a full moon over a haunted house on a hill, with the title Knock twice if you can hear me](docs/screenshots/01-landing.png)
 
 ## Why
 
@@ -21,8 +21,9 @@ touch-based conversation.
 
 India sent its last telegram on 14 July 2013 after 163 years. Knock Twice brings
 the telegraph back for the people who never stopped needing it, and dresses it
-as a Victorian seance, because the seance was always a story about knocking to
-be heard. In 1848 the Fox sisters claimed spirits rapped answers to their
+as a Kiroween night: a full moon over the Hydesville house where the knocking
+began, a graveyard of dead technologies, a spirit board and a telegraph key,
+because the seance was always a story about knocking to be heard. In 1848 the Fox sisters claimed spirits rapped answers to their
 questions. The spirits were a hoax. The need to be heard was real.
 
 ## What it does
@@ -66,6 +67,23 @@ questions. The spirits were a hoax. The need to be heard was real.
   route in both themes, full keyboard tap pad, reduced motion, high contrast,
   and a seizure-safe flash limiter (at most 3 flashes per second, off by default).
 
+## The haunting
+
+Every Halloween element is tied to the product, not pasted on top of it.
+
+| Element | What it does |
+|---------|--------------|
+| Night sky | One WebGL fragment shader: stars, a full moon behind drifting clouds, and ground fog. It runs at half resolution and 30 frames per second, pauses on hidden tabs, and freezes into one still frame on every screen with a tap pad. |
+| Haunted skyline | The Hydesville house, telegraph poles, crows, dead trees, a graveyard and jack-o'-lanterns, hand-drawn in SVG. While Morse plays, the upstairs window, the wire and the pumpkins key the same code on the same clock as the spirit board. |
+| Knock on the door | Two synthesized door knocks and two short vibrations, then the spirits answer YES in Morse. It shows the whole product in one click. |
+| Graveyard of dead tech | The history is told as four headstones: 1844, 1848, 2013, and a 2026 stone that has risen and glows. |
+| Ritual candles | The four steps of a conversation are candles that light one by one as you scroll. |
+| Lantern wall | The seven reader shortcut words are written in ghost ink. A lantern follows the mouse to reveal them. Touch, keyboard, screen reader and reduced motion users get the whole wall lit, and the words are always real text. |
+| Tarot cards | The four modes are cards: The Judge, The Student, The Table and The Wire. |
+| Summoning circle | The tap pad sits inside an etched circle that brightens on press and never moves. |
+
+High contrast mode removes all of it, and reduced motion stops all of it.
+
 ## Screenshots
 
 | | |
@@ -79,7 +97,7 @@ questions. The spirits were a hoax. The need to be heard was real.
 
 1. Open `/tour`. A voice says "Are you okay?".
 2. Watch it shrink to "R U OK?" and feel it (or hear it) keyed at 16 WPM.
-3. Tap `YES` with the Space bar, or press "Let the spirits knock".
+3. Tap `YES` with the Space bar, or press "Let the spirits answer for me".
 4. Hear the reply spoken back.
 
 Then try `/tutorial` (E, T, SOS, HI, YES) or `/face` on a phone.

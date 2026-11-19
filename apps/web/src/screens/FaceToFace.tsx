@@ -40,7 +40,7 @@ export default function FaceToFace() {
   };
 
   return (
-    <Layout title="Face to face" bare>
+    <Layout title="Face to face" bare sky="still">
       <div className={`f2f${flipped ? ' is-flipped' : ''}`}>
         <section className="f2f-speaker" aria-labelledby="f2f-speaker-title">
           <div className="f2f-speaker-inner">

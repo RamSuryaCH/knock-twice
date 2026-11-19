@@ -59,8 +59,9 @@ try {
   await page.goto(`${BASE}/tutorial`, { waitUntil: 'networkidle' });
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await key(page, 90);
-  await page.waitForTimeout(700);
-  check((await page.locator('.lesson-result').textContent())?.includes('You knocked E') === true, 'tutorial lesson 1 passes with Space');
+  // The decoder commits a letter after a letter gap (about 1 s at the starting speed), so wait for it.
+  await page.waitForFunction(() => document.querySelector('.lesson-result')?.textContent?.includes('You knocked E') === true, null, { timeout: 4000 }).catch(() => undefined);
+  check((await page.locator('.lesson-result').textContent())?.includes('You knocked E') === true, `tutorial lesson 1 passes with Space (decoded ${JSON.stringify(await page.locator('.tappad-draft').first().textContent())})`);
   await shot(page, '02-tutorial');
   await axe(page, 'tutorial');
 

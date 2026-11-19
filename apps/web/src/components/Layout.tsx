@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from '../lib/router';
 import { useFlashLit } from '../output/player';
+import NightSky, { type SkyMode } from '../visuals/NightSky';
 import Sigil from './Sigil';
 
 const NAV: ReadonlyArray<{ to: string; label: string }> = [
@@ -11,11 +12,31 @@ const NAV: ReadonlyArray<{ to: string; label: string }> = [
   { to: '/settings', label: 'Settings' },
 ];
 
-export default function Layout({ title, children, bare = false }: { title: string; children: ReactNode; bare?: boolean }) {
+export default function Layout({
+  title,
+  children,
+  bare = false,
+  sky = 'night',
+}: {
+  title: string;
+  children: ReactNode;
+  bare?: boolean;
+  /** `moon` on the landing page, `still` (no motion) on screens with a tap pad. */
+  sky?: SkyMode;
+}) {
   const { pathname } = useLocation();
   const main = useRef<HTMLElement | null>(null);
   const first = useRef(true);
   const lit = useFlashLit();
+
+  useEffect(() => {
+    // On phones the nav row scrolls sideways; keep the current page in view.
+    const current = document.querySelector('.nav-link[aria-current="page"]');
+    const nav = current?.closest('nav');
+    if (current instanceof HTMLElement && nav instanceof HTMLElement && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, current.offsetLeft - nav.clientWidth / 2 + current.offsetWidth / 2);
+    }
+  }, [pathname]);
 
   useEffect(() => {
     document.title = title === 'Knock Twice' ? 'Knock Twice: talk in touch' : `${title} | Knock Twice`;
@@ -33,6 +54,7 @@ export default function Layout({ title, children, bare = false }: { title: strin
 
   return (
     <div className={`shell${bare ? ' shell-bare' : ''}`}>
+      <NightSky mode={sky} />
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -69,11 +91,12 @@ export default function Layout({ title, children, bare = false }: { title: strin
             </p>
             <p>
               Made in India by Ram Surya Chelluboyina for Kiroween 2026. Open source under the MIT license. Fonts under the SIL Open Font
-              License. Every sound is synthesized and every drawing is hand-made SVG.
+              License. Every sound is synthesized, every drawing is hand-made SVG, and the night sky is one small shader.
             </p>
             <p className="footer-morse" aria-hidden="true">
               -.- -. --- -.-. -.- / - .-- .. -.-. .
             </p>
+            <p className="footer-farewell">Happy Kiroween. Knock twice if you can hear us.</p>
           </div>
         </footer>
       )}

@@ -40,7 +40,7 @@ function DocumentPrefs() {
     root.dataset.theme = s.theme;
     root.dataset.motion = reduced ? 'reduce' : 'full';
     root.dataset.text = s.largeText ? 'large' : 'normal';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.theme === 'contrast' ? '#000000' : '#0b0908');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', s.theme === 'contrast' ? '#000000' : '#08060d');
   }, [s.theme, s.largeText, reduced]);
   return null;
 }

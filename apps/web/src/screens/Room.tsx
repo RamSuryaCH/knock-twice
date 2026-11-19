@@ -218,7 +218,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
 
   if (role === 'tapper') {
     return (
-      <Layout title={title} bare>
+      <Layout title={title} bare sky="still">
         <div className="room room-tapper">
           <header className="room-bar">
             <h1 className="h4">
@@ -270,7 +270,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
   };
 
   return (
-    <Layout title={title}>
+    <Layout title={title} sky="still">
       <div className="page room room-speaker">
         <header className="page-head page-head-row">
           <div>
