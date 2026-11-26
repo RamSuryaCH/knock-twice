@@ -28,3 +28,4 @@ Thumbs.db
 
 # Note: .kiro/ is intentionally NOT ignored. It holds specs, steering, hooks,
 # agents, and MCP settings that are part of the hackathon submission.
+.night-watch/
