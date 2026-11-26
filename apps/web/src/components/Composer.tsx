@@ -128,7 +128,8 @@ export default function Composer({
 
   const submit = (e?: FormEvent): void => {
     e?.preventDefault();
-    if (trimmed === '' || disabled) return;
+    // Enter must follow the same rules as the Send button, which is disabled while busy.
+    if (trimmed === '' || disabled || busy) return;
     onSend({ text: trimmed, keyed: keyed === '' ? trimmed : keyed, source });
     setText('');
     setSource('typed');

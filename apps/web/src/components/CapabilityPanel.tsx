@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
 import { detectCapabilities, type Capability } from '../output/capabilities';
 
+interface CapabilityPanelProps {
+  compact?: boolean;
+  /** Heading level. Use 3 when the panel sits inside a page section that already has an h2. */
+  level?: 2 | 3;
+}
+
 /** Honest list of what this device can and cannot do, with what to use instead. */
-export default function CapabilityPanel({ compact = false }: { compact?: boolean }) {
+export default function CapabilityPanel({ compact = false, level = 2 }: CapabilityPanelProps) {
   const [caps, setCaps] = useState<Capability[] | null>(null);
   useEffect(() => setCaps(detectCapabilities()), []);
+  const Heading = level === 3 ? 'h3' : 'h2';
   return (
     <section className={`capabilities${compact ? ' is-compact' : ''}`} aria-labelledby="caps-title">
-      <h2 id="caps-title" className={compact ? 'h4' : 'h3'}>
+      <Heading id="caps-title" className={compact ? 'h4' : 'h3'}>
         What this device can do
-      </h2>
+      </Heading>
       {caps === null ? (
         <p className="muted">Checking this browser...</p>
       ) : (

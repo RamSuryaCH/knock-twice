@@ -13,13 +13,16 @@ export default function NotFound() {
         <h1 className="h1">
           The spirits say <em>no</em>
         </h1>
-        <p className="lede-small">There is nothing at this address. The board pointed us back to the start.</p>
+        <p className="lede-small">Nobody answers at this address. Knock on one of these doors instead.</p>
         <div className="btn-row">
-          <Link to="/" className="btn btn-primary">
-            Return home
+          <Link to="/tour" className="btn btn-primary">
+            Quick tour
           </Link>
-          <Link to="/tour" className="btn btn-ghost">
-            Take the tour
+          <Link to="/face" className="btn btn-ghost">
+            Talk here
+          </Link>
+          <Link to="/pair" className="btn btn-ghost">
+            Pair phones
           </Link>
         </div>
       </div>

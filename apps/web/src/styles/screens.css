@@ -1,0 +1,175 @@
+/*
+ * Worst-case hardening for the conversation screens (composer, thread, face
+ * to face, pairing, rooms). Long messages, unbroken URLs, long delivery
+ * labels and 320 px phones must wrap inside their boxes instead of being
+ * clipped by `html { overflow-x: clip }`.
+ *
+ * Load order: this file is imported by screens that App imports before
+ * main.tsx imports app.css, so it lands EARLIER in the cascade. Every rule
+ * that overrides an app.css property carries one extra class of specificity.
+ */
+
+/* ============================================================ composer */
+
+/* A textarea's intrinsic width (20 columns at --fs-lg) is wider than the
+   space left beside the mic button on a 320 px phone. */
+.composer-text {
+  min-width: 0;
+}
+
+.compress-preview {
+  min-width: 0;
+}
+
+.compress-text {
+  overflow-wrap: anywhere;
+}
+
+.composer .chip.chip-phrase {
+  min-height: var(--tap-target);
+  max-width: 100%;
+  padding-block: var(--s-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* ============================================================ thread */
+
+/* The implicit grid column is `auto`, which grows to the widest bubble's
+   min-content and pushes the whole thread past the screen edge. */
+.thread-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bubble {
+  min-width: 0;
+}
+
+.bubble-meta {
+  align-items: baseline;
+  column-gap: var(--s-3);
+  row-gap: var(--s-1);
+}
+
+.bubble-who,
+.bubble-ack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bubble-meta time {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bubble-original {
+  overflow-wrap: anywhere;
+}
+
+/* Replay and the other small buttons on these screens keep a 44 px target. */
+.thread .btn.btn-small,
+.room .btn.btn-small,
+.f2f .btn.btn-small {
+  min-height: var(--tap-target);
+}
+
+/* ============================================================ face to face */
+
+/* Only needed while the key is stacked under the composer. */
+@media (min-width: 1100px) {
+  .f2f .btn.f2f-jump {
+    display: none;
+  }
+}
+
+@media (max-width: 1099.98px) {
+  .f2f {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.f2f .f2f-output {
+  grid-template-columns: 160px minmax(0, 1fr);
+}
+
+@media (max-width: 600px) {
+  .f2f .f2f-output {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .f2f .f2f-speaker {
+    padding-block: var(--s-4);
+  }
+  .f2f .f2f-head {
+    margin-bottom: var(--s-3);
+  }
+  .f2f .composer {
+    gap: var(--s-3);
+  }
+  .f2f .f2f-output,
+  .f2f .thread {
+    margin-top: var(--s-3);
+  }
+  .f2f .f2f-reader {
+    padding-top: var(--s-3);
+  }
+}
+
+/* ============================================================ pairing + rooms */
+
+@media (max-width: 760px) {
+  .page-pair .pair-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* /join/<anything> echoes the raw code in the h1 when it is not valid. */
+.page-pair .code-display {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .room .room-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.status-pill {
+  max-width: 100%;
+}
+
+.status-dot {
+  flex-shrink: 0;
+}
+
+.room .alert p {
+  overflow-wrap: anywhere;
+}
+
+/* Six 2.3rem tiles plus gaps are 261 px; a card on a 320 px phone has 240 px.
+   Let the tiles shrink instead of overflowing the card. */
+.share .share-code {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 2.3rem));
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.share .share-code span {
+  width: auto;
+}
+
+@media (max-width: 360px) {
+  .share .share-code {
+    gap: var(--s-1);
+  }
+}
+
+.share .qr {
+  max-width: 100%;
+  height: auto;
+}

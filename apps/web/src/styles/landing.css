@@ -1,0 +1,331 @@
+/*
+ * Landing page layout: a shorter page, especially on phones.
+ * Every rule is scoped to landing-only classes, because this file stays loaded
+ * after the visitor moves to another route. No new motion lives here: hover
+ * lifts are limited to fine pointers, and nothing in this file animates.
+ */
+
+/* ---------------------------------------------------------------- rhythm */
+
+.section:is(.who, .ages, .how, .words, .modes, .principles) {
+  padding-top: var(--s-7);
+}
+
+/* ---------------------------------------------------------------- who it is for */
+
+.who-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+
+.who-item {
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: rgb(var(--ink-1-rgb) / 0.7);
+}
+
+.who-morse {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.2em;
+  color: var(--ecto);
+  margin-bottom: var(--s-2);
+}
+
+.who-title {
+  margin-bottom: var(--s-2);
+}
+
+.who-body {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: var(--fs-sm);
+}
+
+/* ---------------------------------------------------------------- graves */
+
+/* The hint only matters where the stones scroll sideways. */
+.graves-hint {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- tarot */
+
+.modes .tarot-art {
+  width: min(96px, 60%);
+}
+
+.modes .tarot-body-short {
+  display: none;
+}
+
+/* Touch screens report :hover after a tap; keep the lift for mouse and keyboard only. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .modes .tarot-face:hover:not(:focus-within) {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- trust */
+
+.trust .charm-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-6);
+}
+
+.trust-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+  margin-top: var(--s-6);
+}
+
+.trust .capabilities .caps-list {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.kiro-strip {
+  padding: var(--s-4) 0 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--parchment-faint); /* 7.6:1 */
+}
+
+.kiro-title {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--hex); /* 9.2:1 */
+  margin: 0 0 var(--s-2);
+}
+
+.kiro-text {
+  margin: 0 0 var(--s-2);
+  max-width: 34rem;
+}
+
+.kiro-links {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
+  margin: 0 0 0 calc(-1 * var(--s-2));
+  padding: 0;
+}
+
+.kiro-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  min-width: var(--tap-target);
+  padding: 0 var(--s-2);
+  color: var(--brass);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kiro-link:hover {
+    color: var(--brass-bright);
+  }
+}
+
+/* ---------------------------------------------------------------- medium */
+
+@media (max-width: 1000px) {
+  .who-list {
+    grid-template-columns: 1fr;
+  }
+  .trust .charm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trust-foot {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- phones */
+
+@media (max-width: 760px) {
+  .section:is(.who, .ages, .how, .words, .modes, .principles) {
+    padding-top: var(--s-6);
+  }
+  .section:is(.who, .ages, .how, .words, .modes, .principles) .section-head {
+    margin-bottom: var(--s-4);
+  }
+
+  /* Who: a tight stack with the Morse initial beside the text. */
+  .who-list {
+    gap: var(--s-3);
+  }
+  .who-item {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr;
+    gap: 0 var(--s-3);
+    padding: var(--s-3) var(--s-4);
+  }
+  .who-morse {
+    grid-row: span 2;
+    font-size: var(--fs-md);
+    letter-spacing: 0.1em;
+    margin: 0;
+    padding-top: 2px;
+  }
+
+  /* Graves: one sideways row of stones instead of four tall stacked ones. */
+  .graves-hint {
+    display: block;
+    margin: calc(-1 * var(--s-2)) 0 var(--s-2);
+  }
+  .ages .graves-scroller {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: var(--s-3) var(--gutter) var(--s-3);
+    border-radius: var(--r-md);
+  }
+  .ages .graves-scroller:focus-visible {
+    outline-offset: -3px;
+  }
+  .ages .graves {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    /* A narrower column leaves the next stone in view, so the row reads as scrollable. */
+    grid-auto-columns: min(80%, 19rem);
+    gap: var(--s-4);
+    align-items: stretch;
+  }
+  .ages .grave {
+    display: flex;
+    flex-direction: column;
+    scroll-snap-align: start;
+  }
+  .ages .grave-stone {
+    flex: 1;
+    padding: var(--s-6) var(--s-4) var(--s-4);
+  }
+  .ages .grave-year {
+    margin-bottom: var(--s-2);
+  }
+
+  /* Ritual: small candle beside each step. */
+  .how .ritual {
+    grid-template-columns: 1fr;
+    gap: var(--s-3);
+  }
+  .how .ritual-step {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    gap: 0 var(--s-3);
+    align-items: start;
+    padding-top: var(--s-3);
+  }
+  .how .ritual-step > * {
+    grid-column: 2;
+  }
+  .how .ritual-step > .ritual-candle {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    height: 56px;
+    margin: 0;
+  }
+  .how .ritual-step .step-num {
+    font-size: var(--fs-xs);
+  }
+  .how .ritual-step .h4 {
+    margin-bottom: var(--s-1);
+  }
+  .how .ritual-step p {
+    font-size: var(--fs-sm);
+  }
+
+  /* Tarot: a two column grid of compact cards. */
+  .modes .tarot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+  .modes .tarot-feature {
+    grid-column: 1 / -1;
+  }
+  .modes .tarot-face {
+    padding: var(--s-4) var(--s-3);
+  }
+  .modes .tarot-face:hover,
+  .modes .tarot-face:focus-within {
+    transform: none;
+  }
+  .modes .tarot-art,
+  .modes .tarot-arcana {
+    display: none;
+  }
+  .modes .tarot-numeral {
+    font-size: var(--fs-lg);
+    margin-bottom: var(--s-1);
+  }
+  .modes .tarot-title.h3 {
+    font-size: var(--fs-lg);
+    margin-bottom: var(--s-1);
+  }
+  .modes .tarot-body {
+    margin-bottom: var(--s-3);
+  }
+  .modes .tarot-body-long {
+    display: none;
+  }
+  .modes .tarot-body-short {
+    display: inline;
+  }
+  .modes .tarot-cta.btn {
+    width: 100%;
+    padding: var(--s-2) var(--s-3);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* Trust: single column, tighter charms. */
+  .trust .charm-grid {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  .trust .charm dt {
+    font-size: var(--fs-md);
+    margin-bottom: var(--s-1);
+  }
+  .trust .charm-glyph {
+    width: 30px;
+    height: 30px;
+  }
+  .trust-foot {
+    margin-top: var(--s-5);
+  }
+  .trust .capabilities {
+    padding: var(--s-4);
+  }
+}
+
+/* ---------------------------------------------------------------- high contrast */
+
+:root[data-theme='contrast'] .who-item {
+  background: #000;
+  border: 2px solid #fff;
+}
+
+:root[data-theme='contrast'] .kiro-strip {
+  border-top: 2px solid #fff;
+}
+
+:root[data-theme='contrast'] .kiro-link {
+  color: var(--brass);
+}

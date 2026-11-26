@@ -112,7 +112,7 @@ gzip.
 
 ## Accomplishments that I'm proud of
 
-- 381 tests, 40 of them property-based, all green.
+- 387 tests, 40 of them property-based, all green.
 - Zero axe-core violations on every route in both themes.
 - A real two-device conversation that survives a dropped connection and
   replays missed messages, queued so the reader feels every one in order.

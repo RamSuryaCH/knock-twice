@@ -52,13 +52,14 @@ export default function Thread({
         <ol className="thread-list">
           {items.map((m) => {
             const mine = me !== 'both' && m.from === me;
+            const label = mine ? deliveryLabel(m) : null;
             return (
               <li key={m.id} className={`bubble bubble-${m.from}${mine ? ' is-mine' : ''}`}>
                 <div className="bubble-meta">
                   <span className="bubble-who">{m.from === 'speaker' ? (mine ? 'You said' : 'Speaker') : mine ? 'You tapped' : 'Tapped reply'}</span>
                   <time dateTime={new Date(m.at).toISOString()}>{time(m.at)}</time>
-                  {mine && deliveryLabel(m) !== null && (
-                    <span className={`bubble-ack${m.delivery === 'expired' || m.delivery === 'unknown' ? ' is-failed' : ''}`}>{deliveryLabel(m)}</span>
+                  {label !== null && (
+                    <span className={`bubble-ack${m.delivery === 'expired' || m.delivery === 'unknown' ? ' is-failed' : ''}`}>{label}</span>
                   )}
                 </div>
                 <p className="bubble-text">{m.from === 'tapper' ? m.text.toLowerCase() : m.text}</p>

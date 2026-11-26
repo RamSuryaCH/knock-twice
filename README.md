@@ -182,7 +182,7 @@ NODE_ENV=production node apps/server/dist/index.js
 
 ```bash
 pnpm -r typecheck
-pnpm test                                    # 381 tests in 26 files
+pnpm test                                    # 387 tests in 27 files
 pnpm exec vitest run --project morse-core    # or protocol, server, web
 ```
 
@@ -191,7 +191,7 @@ pnpm exec vitest run --project morse-core    # or protocol, server, web
 | morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
 | protocol | 31 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
 | server | 112 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops or adds a NOT or a number rejected, shared model budget, preview and delivery share one cached model call, held messages reported delivered or expired, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
-| web | 154 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock (timed from input event timestamps), room client backoff and resume, screen landmarks and labels, the 3D table's spring and board mapping, telegram links (round trip, hostile payloads, bad UTF-8, 4 properties), Ghost hunt rules (seeded determinism, candles and score invariants, calm mode) |
+| web | 160 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock (timed from input event timestamps), room client backoff and resume, screen landmarks and labels, the 3D table's spring and board mapping, telegram links (round trip, hostile payloads, bad UTF-8, 4 properties), Ghost hunt rules (seeded determinism, candles and score invariants, calm mode) |
 
 Browser smoke test with axe-core (25 checks, including two pages pairing and
 talking, a telegram sealed and opened, and a Ghost hunt round):

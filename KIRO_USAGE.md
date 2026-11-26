@@ -217,7 +217,7 @@ socket), haunted telegram links (4: round trip, never throws on arbitrary
 input, only encodable output, cleaning is idempotent) and Ghost hunt (6: same
 seed and actions give the same game, score never drops, candles stay between 0
 and 3, the game ends exactly when it should, calm mode never loses a candle).
-The full suite is 381 tests in 26 files.
+The full suite is 387 tests in 27 files.
 
 ## 8. Kiro Crew: a night watch that keeps working after I stop
 
@@ -251,6 +251,26 @@ What happened when I set it up:
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs
 the same gate on demand.
+
+## 9. The final polish: three subagents, two skills, one file contract each
+
+For the last design pass I first screenshotted every route at 1440 px and at
+390 px phone width and reviewed them by eye. The landing page was 10,762 px
+tall on a phone, the footer was a paragraph, and the reader's key in face to
+face mode sat about 1,000 px below the top of the screen. Three subagents then
+worked in parallel, each limited to its own files and its own new CSS file:
+
+| Subagent | Skill loaded | Result |
+|----------|--------------|--------|
+| Landing | `emil-design-eng` | A "Who sits at the table" section, graves as a swipeable row on phones, compact cards, charms and the device check merged into "Built to be trusted", a quiet "Built with Kiro" strip. Phone height down from 10,762 px to 8,123 px. |
+| Shell | `emil-design-eng` | Footer links (source, this page, accessibility statement, report a problem), Morse line that breaks only between words, 44 px nav pills, a 404 page with the three core tasks. |
+| Conversation screens | `break-ui` | 15 worst-case breakages fixed, for example six room code tiles needing 261 px inside a 240 px card at 320 px, a long URL widening the thread, a whitespace-padded pasted room code, Enter sending while a message was still keying, and a "Go to the reader's key" button on phones. 6 new tests. |
+
+The first dispatch went to an agent type that had no file or shell tools, and
+all three said so instead of pretending to finish. I re-sent the same briefs to
+the general agent. Afterwards I rebuilt, ran the full suite and the axe-core
+browser suite, and checked the new screenshots. One phone footer layout bug
+was left, which I fixed by hand.
 
 ## What I would do differently
 

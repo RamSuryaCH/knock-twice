@@ -1,4 +1,5 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
+import '../styles/landing.css';
 import CapabilityPanel from '../components/CapabilityPanel';
 import Layout from '../components/Layout';
 import { swell, useHauntKeyDown } from '../lib/haunt';
@@ -43,7 +44,7 @@ const GRAVES: ReadonlyArray<{ year: string; span: string; morse: string; title: 
     span: 'Risen on Kiroween',
     morse: '..--- ----- ..--- -....',
     title: 'The knock comes back',
-    body: 'Knock Twice raises the telegraph from the dead for the people who never stopped needing it. Some deafblind people already talk in Morse tapped on a palm. Now the palm can be a phone, and the other person can be anywhere.',
+    body: 'Knock Twice raises the telegraph from the dead for the people who never stopped needing it. Deafblind people already talk through touch: tactile sign, letters printed on the palm, and for some, Morse tapped onto the hand. Now a phone can do the tapping, and the other person can be anywhere.',
     risen: true,
   },
 ];
@@ -55,24 +56,27 @@ const STEPS: ReadonlyArray<{ title: string; body: string }> = [
   { title: 'Knock back', body: 'The reader taps anywhere on the screen. The app learns their rhythm and speaks the reply aloud.' },
 ];
 
-const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; title: string; body: string; to: string; cta: string; feature?: boolean }> = [
+const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; title: string; body: string; short: string; to: string; cta: string; feature?: boolean }> = [
   {
     numeral: 'I',
     arcana: 'The Judge',
     emblem: 'eye',
     title: 'Quick tour',
     body: 'The whole two-way loop in under a minute on one laptop. Press Space to knock, or let the spirits do it for you.',
+    short: 'The whole two-way loop in under a minute.',
     to: '/tour',
     cta: 'Begin the tour',
     feature: true,
   },
-  { numeral: 'II', arcana: 'The Student', emblem: 'candle', title: 'Learn', body: 'Feel E and T, then SOS, then a word, then your first reply. Five short lessons.', to: '/tutorial', cta: 'Start lessons' },
+  { numeral: 'II', arcana: 'The Student', emblem: 'candle', title: 'Learn', body: 'Feel E and T, then SOS, then a word, then your first reply. Five short lessons.', short: 'Five short lessons, from E and T to your first reply.',
+    to: '/tutorial', cta: 'Start lessons' },
   {
     numeral: 'III',
     arcana: 'The Table',
     emblem: 'hands',
     title: 'Face to face',
     body: 'One phone on the table. The top half listens to the speaker, the bottom half is a key for the reader.',
+    short: 'One phone on the table, shared by two people.',
     to: '/face',
     cta: 'Sit together',
   },
@@ -82,6 +86,7 @@ const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; ti
     emblem: 'wire',
     title: 'Pair two devices',
     body: 'A carer on a laptop, the reader on a phone in their pocket. Join with a six letter code or a QR scan.',
+    short: 'Two devices joined with a six letter code.',
     to: '/pair',
     cta: 'Pair now',
   },
@@ -91,6 +96,7 @@ const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; ti
     emblem: 'ghost',
     title: 'Ghost hunt',
     body: 'A Morse game. Ghosts drift down a hallway carrying letters, and you knock each one home. Calm mode and play by feel alone.',
+    short: 'A Morse game you can play by feel alone.',
     to: '/hunt',
     cta: 'Enter the hall',
   },
@@ -100,6 +106,7 @@ const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; ti
     emblem: 'envelope',
     title: 'Haunted telegram',
     body: 'Seal a message in wax inside a link. Whoever opens it feels your words as vibration. Nothing is stored on a server.',
+    short: 'A message sealed in a link, felt as vibration.',
     to: '/telegram',
     cta: 'Send a telegram',
   },
@@ -115,6 +122,48 @@ const CHARMS: ReadonlyArray<{ title: string; body: string; glyph: string }> = [
 ];
 
 const TITLE_A = 'Knock twice';
+
+const PEOPLE: ReadonlyArray<{ glyph: string; title: string; body: string }> = [
+  {
+    glyph: '.-.',
+    title: 'The reader',
+    body: 'A deafblind person who reads Morse by touch, or is learning it. They feel each message as pulses and tap their reply anywhere on the screen.',
+  },
+  {
+    glyph: '.--.',
+    title: 'The people around them',
+    body: 'Family, carers, a nurse. They just talk or type, and hear the reply spoken aloud. They never need to learn Morse.',
+  },
+  {
+    glyph: '.--',
+    title: 'Where',
+    body: 'In the same room on one phone, split into a speaker half and a reader half. Or on two phones anywhere, joined with a six letter code.',
+  },
+];
+
+const KIRO_LINKS: ReadonlyArray<{ href: string; label: string }> = [
+  { href: 'https://github.com/RamSuryaCH/knock-twice/blob/main/KIRO_USAGE.md', label: 'How it was built' },
+  { href: 'https://github.com/RamSuryaCH/knock-twice/tree/main/.kiro/specs', label: 'Specs' },
+  { href: 'https://github.com/RamSuryaCH/knock-twice', label: 'Source' },
+];
+
+const NARROW = '(max-width: 760px)';
+
+function subscribeNarrow(l: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined;
+  const mq = window.matchMedia(NARROW);
+  mq.addEventListener('change', l);
+  return () => mq.removeEventListener('change', l);
+}
+
+/** True on phone widths, where the graves become a sideways scroller. False on the server. */
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
 
 const SeanceTable3D = lazy(() => import('../visuals/three/SeanceTable3D'));
 
@@ -162,27 +211,40 @@ function SeanceTable({ view }: { view: ReturnType<typeof usePlayer>['view'] }) {
 }
 
 function Graves() {
-  const [ref, shown] = useReveal<HTMLOListElement>(0.2);
+  const [ref, shown] = useReveal<HTMLOListElement>(0.15);
+  const narrow = useNarrow();
   return (
-    <ol ref={ref} className={`graves${shown ? ' is-shown' : ''}`}>
-      {GRAVES.map((g, i) => (
-        <li key={g.year} className={`grave${g.risen === true ? ' is-risen' : ''}`} style={{ ['--i' as string]: String(i) }}>
-          <div className="grave-stone">
-            <p className="grave-epitaph">{g.risen === true ? 'Risen' : 'Here lies'}</p>
-            <p className="grave-year">
-              <span>{g.year}</span>
-              <span className="grave-morse" aria-hidden="true">
-                {g.morse}
-              </span>
-            </p>
-            <h3 className="h4 grave-title">{g.title}</h3>
-            <p className="grave-span">{g.span}</p>
-            <p className="grave-body">{g.body}</p>
-          </div>
-          <div className="grave-mound" aria-hidden="true" />
-        </li>
-      ))}
-    </ol>
+    <>
+      <p id="graves-hint" className="graves-hint muted small">
+        <span aria-hidden="true">&#x2192; </span>Swipe sideways, or use the arrow keys, to read all four stones.
+      </p>
+      <div
+        className="graves-scroller"
+        {...(narrow
+          ? { tabIndex: 0, role: 'region', 'aria-label': 'Four headstones, scrolls sideways', 'aria-describedby': 'graves-hint' }
+          : {})}
+      >
+        <ol ref={ref} className={`graves${shown ? ' is-shown' : ''}`}>
+          {GRAVES.map((g, i) => (
+            <li key={g.year} className={`grave${g.risen === true ? ' is-risen' : ''}`} style={{ ['--i' as string]: String(i) }}>
+              <div className="grave-stone">
+                <p className="grave-epitaph">{g.risen === true ? 'Risen' : 'Here lies'}</p>
+                <p className="grave-year">
+                  <span>{g.year}</span>
+                  <span className="grave-morse" aria-hidden="true">
+                    {g.morse}
+                  </span>
+                </p>
+                <h3 className="h4 grave-title">{g.title}</h3>
+                <p className="grave-span">{g.span}</p>
+                <p className="grave-body">{g.body}</p>
+              </div>
+              <div className="grave-mound" aria-hidden="true" />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
   );
 }
 
@@ -300,6 +362,27 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="section who" aria-labelledby="who-title">
+        <header className="section-head">
+          <p className="eyebrow">Who it is for</p>
+          <h2 id="who-title" className="h2">
+            Who sits at <em>the table</em>
+          </h2>
+          <p className="section-lede">One person reads by touch. The other just talks. Knock Twice carries the words both ways.</p>
+        </header>
+        <ul className="who-list">
+          {PEOPLE.map((p) => (
+            <li key={p.title} className="who-item">
+              <span className="who-morse" aria-hidden="true">
+                {p.glyph}
+              </span>
+              <h3 className="h4 who-title">{p.title}</h3>
+              <p className="who-body">{p.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="section ages" aria-labelledby="ages-title">
         <header className="section-head">
           <p className="eyebrow">A resurrection</p>
@@ -355,7 +438,10 @@ export default function Landing() {
                   {c.arcana}
                 </p>
                 <h3 className="h3 tarot-title">{c.title}</h3>
-                <p className="tarot-body">{c.body}</p>
+                <p className="tarot-body">
+                  <span className="tarot-body-long">{c.body}</span>
+                  <span className="tarot-body-short">{c.short}</span>
+                </p>
                 <Link to={c.to} className={`btn ${c.feature === true ? 'btn-primary' : 'btn-ghost'} tarot-cta`}>
                   {c.cta}
                 </Link>
@@ -365,11 +451,11 @@ export default function Landing() {
         </ul>
       </section>
 
-      <section className="section principles" aria-labelledby="principles-title">
+      <section className="section principles trust" aria-labelledby="principles-title">
         <header className="section-head">
-          <p className="eyebrow">Built to be trusted</p>
+          <p className="eyebrow">Six protective charms</p>
           <h2 id="principles-title" className="h2">
-            Six protective <em>charms</em>
+            Built to be <em>trusted</em>
           </h2>
         </header>
         <dl className="charm-grid">
@@ -385,10 +471,28 @@ export default function Landing() {
             </div>
           ))}
         </dl>
-      </section>
-
-      <section className="section" aria-label="Device check">
-        <CapabilityPanel />
+        <div className="trust-foot">
+          <CapabilityPanel level={3} />
+          <section className="kiro-strip" aria-labelledby="kiro-title">
+            <h3 id="kiro-title" className="kiro-title">
+              Built with Kiro
+            </h3>
+            <p className="kiro-text">
+              Knock Twice was built spec first: EARS requirements became property tests, steering files held the rules, and hooks
+              reran the property tests on every save. An adversarial reviewer agent found 9 issues in its first round, one of them a
+              privacy bug, and a Kiro Crew night watch ran overnight.
+            </p>
+            <ul className="kiro-links">
+              {KIRO_LINKS.map((l) => (
+                <li key={l.href}>
+                  <a href={l.href} rel="noopener noreferrer" className="kiro-link">
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </section>
     </Layout>
   );

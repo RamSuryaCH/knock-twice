@@ -1,0 +1,172 @@
+/*
+ * Site shell polish: compact footer with a link list, a Morse line that only
+ * wraps between words, and a cleaner phone nav row.
+ *
+ * This file can load before app.css (Layout is imported ahead of it), so
+ * every override here carries one extra class of specificity to win the
+ * cascade either way.
+ */
+
+/* ============================================================ footer */
+
+.shell .site-footer {
+  margin-top: var(--s-7);
+  padding: var(--s-6) var(--gutter) var(--s-5);
+}
+
+.site-footer .footer-inner {
+  gap: var(--s-3);
+}
+
+.footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-5);
+}
+
+.site-footer .footer-mark {
+  margin: 0;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: var(--tap-target);
+  color: var(--parchment-dim);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  text-decoration-color: rgb(var(--brass-rgb) / 0.4);
+  transition:
+    color var(--dur-1) ease,
+    text-decoration-color var(--dur-1) ease;
+}
+
+/* Small north-east arrow marking an external link. Decorative: the CSS
+   content has an empty alternative, and screen readers get "(opens GitHub)". */
+.footer-link::after {
+  content: '';
+  content: '' / '';
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  background-color: currentColor;
+  opacity: 0.7;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 2.5h6v6M9.5 2.5l-7 7' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 2.5h6v6M9.5 2.5l-7 7' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer-link:hover {
+    color: var(--parchment);
+    text-decoration-color: var(--brass);
+  }
+}
+
+.site-footer .footer-credits {
+  margin: 0;
+  max-width: 44rem;
+}
+
+/* Each Morse word is one unbreakable group; the line wraps only between them. */
+.site-footer .footer-morse {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.9em;
+  row-gap: var(--s-1);
+  margin: 0;
+  overflow-wrap: normal;
+}
+
+.footer-morse-word {
+  white-space: nowrap;
+}
+
+:root[data-theme='contrast'] .footer-link {
+  color: var(--parchment);
+  text-decoration-color: currentColor;
+}
+
+:root[data-theme='contrast'] .footer-link::after {
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  .footer-link::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
+}
+
+/* ============================================================ nav press */
+
+.site-header .nav-link {
+  transition:
+    color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.site-header .nav-link:active {
+  transform: scale(0.97);
+}
+
+:root[data-motion='reduce'] .site-header .nav-link:active {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .site-header .nav-link:active {
+    transform: none;
+  }
+}
+
+/* ============================================================ phone nav */
+
+@media (max-width: 760px) {
+  /* Group dividers read as stray marks in a sideways-scrolling row. */
+  .site-header .nav-group-start::before {
+    display: none;
+  }
+
+  .site-header .nav-group-start {
+    display: block;
+  }
+
+  /* Pills never shrink below the 44 px touch target while the row scrolls. */
+  .site-header .nav-link {
+    flex: none;
+    min-height: var(--tap-target);
+    min-width: var(--tap-target);
+    justify-content: center;
+  }
+
+  .shell .site-footer {
+    margin-top: var(--s-6);
+  }
+
+  .footer-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .footer-links {
+    flex-direction: column;
+    gap: 0;
+  }
+}

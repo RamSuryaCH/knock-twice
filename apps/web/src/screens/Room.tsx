@@ -14,6 +14,7 @@ import type { RoomSnapshot, ThreadMessage } from '../net/RoomClient';
 import { useRoom } from '../net/useRoom';
 import { usePlayer, type PlayerView } from '../output/player';
 import TelegramTape from '../visuals/TelegramTape';
+import '../styles/screens.css';
 
 function StatusPill({ snapshot }: { snapshot: RoomSnapshot }) {
   const other = snapshot.role === 'speaker' ? 'reader' : 'speaker';
@@ -237,7 +238,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
             </p>
             <TelegramTape marks={playView.tape} label="INCOMING" live={playView.playing} />
             <p className="muted small" role="status" aria-live="polite">
-              {waiting === 0 ? '\u00a0' : waiting === 1 ? 'One more message is waiting.' : `${waiting} more messages are waiting.`}
+              {waiting === 0 ? '\u00a0' : waiting === 1 ? 'One more message is waiting.' : `${waiting.toLocaleString()} more messages are waiting.`}
             </p>
             {!armed && heldCount > 0 && (
               <button type="button" className="btn btn-primary" onClick={arm}>

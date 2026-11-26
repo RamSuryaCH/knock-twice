@@ -3,11 +3,25 @@ import { Link, useLocation } from '../lib/router';
 import { useFlashLit } from '../output/player';
 import NightSky, { type SkyMode } from '../visuals/NightSky';
 import Sigil from './Sigil';
+import '../styles/shell.css';
 
 /**
  * Ordered by what a new visitor needs: see it, use it, learn it. The two
  * practice extras and settings sit in their own groups, after a divider.
  */
+const REPO = 'https://github.com/RamSuryaCH/knock-twice';
+
+/** Footer links. All point at GitHub, so each says so to screen readers. */
+const FOOTER_LINKS: ReadonlyArray<{ href: string; label: string }> = [
+  { href: REPO, label: 'Source on GitHub' },
+  { href: `${REPO}/blob/main/KIRO_USAGE.md`, label: 'How it was built with Kiro' },
+  { href: `${REPO}#accessibility-statement`, label: 'Accessibility statement' },
+  { href: `${REPO}/issues`, label: 'Report a problem' },
+];
+
+/** "KNOCK / TWICE", one group per word so the line only wraps between words. */
+const FOOTER_MORSE: ReadonlyArray<string> = ['-.- -. --- -.-. -.-', '/', '- .-- .. -.-. .'];
+
 const NAV: ReadonlyArray<{ to: string; label: string; group?: 'extra' | 'settings' }> = [
   { to: '/tour', label: 'Quick tour' },
   { to: '/face', label: 'Talk here' },
@@ -93,15 +107,32 @@ export default function Layout({
       {!bare && (
         <footer className="site-footer">
           <div className="footer-inner">
-            <p className="footer-mark">
-              <Sigil size={22} /> <span>Knock Twice</span>
-            </p>
-            <p>
-              Made in India by Ram Surya Chelluboyina for Kiroween 2026. Open source under the MIT license. Fonts under the SIL Open Font
-              License. Every sound is synthesized, every drawing is hand-made SVG, and the night sky is one small shader.
+            <div className="footer-top">
+              <p className="footer-mark">
+                <Sigil size={22} /> <span>Knock Twice</span>
+              </p>
+              <nav aria-label="Footer">
+                <ul className="footer-links">
+                  {FOOTER_LINKS.map((link) => (
+                    <li key={link.href}>
+                      <a className="footer-link" href={link.href} rel="noopener noreferrer">
+                        {link.label}
+                        <span className="sr-only"> (opens GitHub)</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+            <p className="footer-credits">
+              Made in India by Ram Surya Chelluboyina for Kiroween 2026. MIT licensed, fonts under the SIL Open Font License.
             </p>
             <p className="footer-morse" aria-hidden="true">
-              -.- -. --- -.-. -.- / - .-- .. -.-. .
+              {FOOTER_MORSE.map((word, i) => (
+                <span key={i} className="footer-morse-word">
+                  {word}
+                </span>
+              ))}
             </p>
             <p className="footer-farewell">Happy Kiroween. Knock twice if you can hear us.</p>
           </div>

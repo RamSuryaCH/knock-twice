@@ -1,7 +1,22 @@
 import { useId, useState, type FormEvent } from 'react';
-import { normalizeRoomCode, ROOM_CODE_LENGTH, type Role } from '@knock-twice/protocol';
+import { normalizeRoomCode, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type Role } from '@knock-twice/protocol';
 import Layout from '../components/Layout';
 import { navigate } from '../lib/router';
+import '../styles/screens.css';
+
+/**
+ * Clean what was typed or pasted into the join code field: uppercase, keep
+ * only characters a room code can contain, and stop at the code length. So
+ * " k7q w3m " and "k7q-w3m" both become "K7QW3M".
+ */
+export function cleanCodeInput(raw: string): string {
+  let out = '';
+  for (const ch of raw.toUpperCase()) {
+    if (out.length >= ROOM_CODE_LENGTH) break;
+    if (ROOM_CODE_ALPHABET.includes(ch)) out += ch;
+  }
+  return out;
+}
 
 function RolePicker({ value, onChange, name, legend }: { value: Role; onChange: (r: Role) => void; name: string; legend: string }) {
   return (
@@ -49,14 +64,14 @@ export function JoinForm({ initialCode = '', initialRole = 'tapper' }: { initial
         className="input input-code"
         value={code}
         onChange={(e) => {
-          setCode(e.target.value.toUpperCase());
+          setCode(cleanCodeInput(e.target.value));
           setError(null);
         }}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
         inputMode="text"
-        maxLength={12}
+        maxLength={24}
         placeholder="K7QW3M"
         aria-invalid={error !== null}
         aria-describedby={error !== null ? errorId : undefined}
