@@ -1,9 +1,9 @@
 name: ci
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # Push and pull_request triggers are off until the account's Actions billing
+  # lock is cleared; restore them then. Run by hand: gh workflow run ci.yml
+  workflow_dispatch:
 
 permissions:
   contents: read

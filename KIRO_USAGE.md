@@ -73,6 +73,7 @@ two low issues, which were fixed in the final polish pass with a test each.
 | Subagents | 3 in parallel, plus a reviewer | Parallel feature builds under file contracts; adversarial review rounds |
 | MCP | 2 active | Playwright for real-browser checks and screenshots, Context7 for current docs |
 | Powers | 1 | `morse-haptics`, reusable skills for anyone building haptic Morse |
+| Kiro Crew | 1 nightly job | Unattended night watch: tests, build and the axe-core browser suite; its first run caught a flaky check |
 
 The sections below are the detailed reference for each one.
 
@@ -217,6 +218,39 @@ input, only encodable output, cleaning is idempotent) and Ghost hunt (6: same
 seed and actions give the same game, score never drops, candles stay between 0
 and 3, the game ends exactly when it should, calm mode never loses a candle).
 The full suite is 381 tests in 26 files.
+
+## 8. Kiro Crew: a night watch that keeps working after I stop
+
+Hooks guard the code while I am editing. Kiro Crew guards it while I am not.
+A Crew cron job runs [`scripts/night-watch.sh`](scripts/night-watch.sh) at
+02:00 IST every night: typecheck, the full test suite, a production build,
+then the axe-core browser suite (every route, two browsers pairing and talking)
+against that build, plus `/api/health` on the live site when `LIVE_URL` is set.
+It never edits the repo, and it alerts after the first failed night.
+
+```bash
+kirocrew cron add 'knock-twice-night-watch' 'Nightly typecheck, tests, build and axe-core smoke' \
+  --cron '0 2 * * *' --timezone Asia/Kolkata --alert-after 1 --timeout-secs 900 \
+  --command "cd <repo> && ./scripts/night-watch.sh"
+```
+
+What happened when I set it up:
+
+- My first version was an agent job: a Crew agent would run the script and
+  open a GitHub issue on failure. Its first run ended when the model provider
+  shut down mid-turn. That taught me to keep a check that must run every night
+  free of a model. The job is now a zero-token `--command` job, so it costs
+  nothing and cannot fail for model reasons.
+- **Its first real run failed, and it was right to.** The tutorial check in the
+  browser suite reported `decoded "Tap"`: a Space press that never registered.
+  I had seen that failure once before and dismissed it, because the next run
+  passed. Crew hit it again on an unattended run, so it was a flaky check, not
+  bad luck. The smoke test now waits for the renderer to go idle before
+  pressing, and if a press is still dropped it retries once and prints a
+  `NOTE` line, so the flake stays visible instead of being hidden.
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs
+the same gate on demand.
 
 ## What I would do differently
 

@@ -78,6 +78,8 @@ I built it solo in Kiro, spec first.
 - **Parallel subagents** for the redesign. The 3D table, telegrams and Ghost hunt
   were built at the same time under written file contracts. Each came with its
   own property tests, then I wired them in and ran the full browser suite.
+- **Kiro Crew** runs a nightly night watch (tests, build, the axe-core browser
+  suite). Its first unattended run caught a flaky browser check I had dismissed.
 - **An adversarial reviewer agent** read every change. Round one returned
   NEEDS_CHANGES with 9 issues, including a privacy bug where a new reader
   could receive the previous reader's messages. Every fix landed with a test

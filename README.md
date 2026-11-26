@@ -9,8 +9,6 @@ Speech goes in. Morse comes out as vibration. Taps come back as a voice.
 - Demo video (under 3 minutes): `[YOUTUBE_URL]` (placeholder)
 - Deploy your own copy in one click:
   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RamSuryaCH/knock-twice)
-- [![ci](https://github.com/RamSuryaCH/knock-twice/actions/workflows/ci.yml/badge.svg)](https://github.com/RamSuryaCH/knock-twice/actions/workflows/ci.yml)
-  typecheck, 381 tests, build and the axe-core browser suite on every push
 - Built for Kiroween 2026, category **Resurrection**, by Ram Surya Chelluboyina
   ([@RamSuryaCH](https://github.com/RamSuryaCH)), a solo student entrant from India.
 

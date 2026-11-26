@@ -40,6 +40,23 @@ async function key(page, ms) {
   await page.keyboard.up(' ');
 }
 
+/**
+ * Wait until the page has painted two idle frames. Synthetic key events take
+ * their timeStamp when the renderer gets to them, so a press sent while the
+ * main thread is busy (lazy chunks, the 3D scene) can arrive with key down
+ * and key up stamped together and be dropped as contact bounce. Real input
+ * is stamped by the OS, so this only affects automation.
+ */
+async function settle(page) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 50));
+        idle(() => requestAnimationFrame(() => requestAnimationFrame(resolve)), { timeout: 2000 });
+      }),
+  );
+}
+
 const browser = await launch();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
@@ -62,10 +79,20 @@ try {
   // Playwright adds about 80 ms between key down and key up, so a 90 ms hold
   // lands near 170 ms: on the dot/dash boundary (sqrt(3) units, 173 ms at
   // 12 WPM). Ask for 30 ms so the real press is a clear dot.
+  const knockedE = () =>
+    page.waitForFunction(() => document.querySelector('.lesson-result')?.textContent?.includes('You knocked E') === true, null, { timeout: 4000 }).then(() => true, () => false);
+  await settle(page);
   await key(page, 30);
   // The decoder commits a letter after a letter gap (about 1 s at the starting speed), so wait for it.
-  await page.waitForFunction(() => document.querySelector('.lesson-result')?.textContent?.includes('You knocked E') === true, null, { timeout: 4000 }).catch(() => undefined);
-  check((await page.locator('.lesson-result').textContent())?.includes('You knocked E') === true, `tutorial lesson 1 passes with Space (decoded ${JSON.stringify(await page.locator('.tappad-draft').first().textContent())})`);
+  let passedE = await knockedE();
+  if (!passedE && (await page.locator('.tappad-draft').first().textContent())?.trim() === 'Tap') {
+    // The press never registered (see settle()); knock once more and say so.
+    console.log('NOTE  tutorial press was dropped as bounce by a busy renderer; retried once');
+    await settle(page);
+    await key(page, 30);
+    passedE = await knockedE();
+  }
+  check(passedE, `tutorial lesson 1 passes with Space (decoded ${JSON.stringify(await page.locator('.tappad-draft').first().textContent())})`);
   await shot(page, '02-tutorial');
   await axe(page, 'tutorial');
 
