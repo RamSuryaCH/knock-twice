@@ -110,7 +110,8 @@ describe('router and settings', () => {
     expect(deliveryLabel({ from: 'speaker', acked: false })).toBe('Sending');
     expect(deliveryLabel({ from: 'speaker', acked: true })).toBe('Delivered');
     expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'waiting' })).toBe('Waiting for the reader');
-    expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'expired' })).toBe('Not delivered: the reader left');
+    expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'expired' })).toBe('Not delivered: the reader was away too long');
+    expect(deliveryLabel({ from: 'speaker', acked: true, delivery: 'unknown' })).toBe('Delivery unknown: you were away too long');
     expect(deliveryLabel({ from: 'tapper', acked: true, delivery: 'waiting' })).toBe('Waiting for the speaker');
   });
 

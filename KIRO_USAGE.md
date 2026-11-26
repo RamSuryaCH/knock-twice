@@ -1,8 +1,80 @@
 # How Kiro was used to build Knock Twice
 
 Knock Twice was built solo with Kiro as the main development environment. This
-page explains which Kiro features were used, what each one did, and where the
-files are. Everything listed here is committed in [`.kiro/`](.kiro).
+page shows how the project got from an idea to a working product, where Kiro
+changed the plan, and which Kiro features did which job. Every file mentioned
+is committed, so each claim can be checked.
+
+## The AI development strategy in one paragraph
+
+Plan first, then build in gated slices, then let independent agents attack the
+result. Kiro broke the idea into four features with testable acceptance
+criteria ([`docs/build-log/plan/`](docs/build-log/plan)). Each feature had to
+pass typecheck, tests and build before the next one started. Steering kept the
+agent inside the product rules (the deafblind reader comes first, AI is never
+the only path), and hooks re-ran the property tests on every save. Then a
+separate reviewer agent read the whole diff as an adversary, and its findings
+were fixed with a test per fix before any new feature was added.
+
+## How it got here: the build in eight commits
+
+| Commit | Step | What Kiro did |
+|--------|------|---------------|
+| `0e2630c` | Engine and protocol | Wrote the Morse engine and zod schemas property-first. The I/TT ambiguity (below) surfaced here. |
+| `cfd83ab` | Server | Relay, AI provider with fallback, own SigV4 signer checked against AWS test vectors. |
+| `2b51f50` | Web app | Tap pad, haptics, pairing, tutorial. Playwright MCP drove every route. |
+| `c656954` | Kiro artifacts | Specs, steering, hooks, agents, power and docs written from what the code actually does. |
+| `c1cff91` | Review v1 fixes | The reviewer agent returned **NEEDS_CHANGES with 9 issues** ([review](docs/build-log/review-v1.md), [fixes](docs/build-log/fixes-v1.md)). All 9 fixed; each fix was mutated back to prove its test fails (7 of 7 mutants killed). |
+| `338b73e` | Review v2 fixes | 5 smaller regressions caused by the v1 fixes ([review](docs/build-log/review-v2.md), [fixes](docs/build-log/fixes-v2.md)). |
+| `3b34ecf` | Kiroween redesign | The seance-telegraph night, bound by the design and accessibility steering. |
+| `7a18cc2` | Three parallel subagents | 3D seance table, Ghost hunt and haunted telegrams built at the same time under file contracts. |
+
+Review v3 ([review](docs/build-log/review-v3.md)) approved the build and left
+two low issues, which were fixed in the final polish pass with a test each.
+
+## Where Kiro surprised me
+
+1. **A property test proved my requirement was impossible.** I asked for a
+   decoder that reads any message at any speed from 5 to 30 WPM. fast-check
+   shrank a failure to one letter: `I` tapped slowly is exactly `TT` tapped
+   fast. No decoder can tell them apart without knowing the speed. Kiro did
+   not weaken the test. It narrowed requirement R4.2 to messages with at least
+   one dot and one dash, and added R4.3 (decode correctly after calibration)
+   with its own property.
+2. **The reviewer agent found a privacy bug I would have shipped.** When a
+   reader left a room, the next person to take the seat received the previous
+   reader's last 50 messages. Nothing failed, because every test used one
+   reader. The fix, seat-scoped history, now has a test where a stranger joins
+   after a leave and receives nothing.
+3. **It found that my "Delivered" label was lying.** After the privacy fix,
+   messages deleted with a freed seat still showed "Delivered". That led to
+   honest receipts: "Waiting for the reader", "Delivered" only after the reader
+   really received it, and "Not delivered" when it was deleted unread.
+4. **It caught that nothing stopped the AI from changing meaning.** Model
+   output was accepted on length alone, so a reply like "WANT WATER" for "I do
+   not want water" would have passed. Kiro added a meaning
+   check: the output must keep exactly the negations and numbers of the input,
+   or the deterministic fallback is used. For a reader who cannot double-check
+   by sight or sound, this is a safety rule.
+5. **The browser test found a bug that only a real phone would show.**
+   Playwright's own delay pushed a 90 ms test press over the dot-dash line.
+   The cause was real: presses were timed when the handler ran, not when the
+   finger moved. On a busy phone a dot could become a dash. Presses are now
+   timed from each input event's `timeStamp`.
+
+## Kiro features at a glance
+
+| Kiro surface | Count | Used for |
+|--------------|-------|----------|
+| Specs | 2 | EARS requirements that became property tests, with full traceability |
+| Steering | 8 | Product, stack, Morse domain, accessibility, security and writing rules, loaded only when relevant |
+| Hooks | 8 | Property tests on save, a11y review on save, docs and spec sync, prose guard, secret-file guard |
+| Custom agents | 3 | Morse timing expert, read-only accessibility auditor, seance designer |
+| Subagents | 3 in parallel, plus a reviewer | Parallel feature builds under file contracts; adversarial review rounds |
+| MCP | 2 active | Playwright for real-browser checks and screenshots, Context7 for current docs |
+| Powers | 1 | `morse-haptics`, reusable skills for anyone building haptic Morse |
+
+The sections below are the detailed reference for each one.
 
 ## 1. Spec-driven development
 
@@ -144,7 +216,7 @@ socket), haunted telegram links (4: round trip, never throws on arbitrary
 input, only encodable output, cleaning is idempotent) and Ghost hunt (6: same
 seed and actions give the same game, score never drops, candles stay between 0
 and 3, the game ends exactly when it should, calm mode never loses a candle).
-The full suite is 380 tests in 26 files.
+The full suite is 381 tests in 26 files.
 
 ## What I would do differently
 

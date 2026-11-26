@@ -359,8 +359,25 @@ h1:focus {
 .nav-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--s-1);
   list-style: none;
+}
+
+/* A thin brass rule separates the core screens from the extras and settings. */
+.nav-group-start {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.nav-group-start::before {
+  content: '';
+  flex: none;
+  width: 1px;
+  height: 1.25rem;
+  margin-inline: var(--s-1);
+  background: rgb(var(--brass-rgb) / 0.35);
 }
 
 .nav-link {

@@ -4,14 +4,18 @@ import { useFlashLit } from '../output/player';
 import NightSky, { type SkyMode } from '../visuals/NightSky';
 import Sigil from './Sigil';
 
-const NAV: ReadonlyArray<{ to: string; label: string }> = [
+/**
+ * Ordered by what a new visitor needs: see it, use it, learn it. The two
+ * practice extras and settings sit in their own groups, after a divider.
+ */
+const NAV: ReadonlyArray<{ to: string; label: string; group?: 'extra' | 'settings' }> = [
+  { to: '/tour', label: 'Quick tour' },
+  { to: '/face', label: 'Talk here' },
+  { to: '/pair', label: 'Pair phones' },
   { to: '/tutorial', label: 'Learn' },
-  { to: '/tour', label: 'Judge tour' },
-  { to: '/face', label: 'Face to face' },
-  { to: '/pair', label: 'Pair devices' },
-  { to: '/hunt', label: 'Ghost hunt' },
-  { to: '/telegram', label: 'Telegram' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/hunt', label: 'Ghost hunt', group: 'extra' },
+  { to: '/telegram', label: 'Telegram', group: 'extra' },
+  { to: '/settings', label: 'Settings', group: 'settings' },
 ];
 
 export default function Layout({
@@ -69,10 +73,11 @@ export default function Layout({
         </Link>
         <nav aria-label="Main">
           <ul className="nav-list">
-            {NAV.map((item) => {
+            {NAV.map((item, i) => {
               const current = pathname === item.to || (item.to === '/pair' && (pathname.startsWith('/join') || pathname.startsWith('/room')));
+              const startsGroup = item.group !== undefined && NAV[i - 1]?.group !== item.group;
               return (
-                <li key={item.to}>
+                <li key={item.to} className={startsGroup ? 'nav-group-start' : undefined}>
                   <Link to={item.to} className="nav-link" aria-current={current ? 'page' : undefined}>
                     {item.label}
                   </Link>

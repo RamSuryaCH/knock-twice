@@ -75,6 +75,10 @@ seat is freed (or the message leaves the 50 message buffer) before it is
 received. THE web app SHALL label the message "Waiting for the reader",
 "Delivered" or "Not delivered" accordingly, and a late duplicate ack SHALL NOT
 change "Not delivered" back.
+2.11a IF the sender's own seat is freed while it is away (so `room.joined`
+arrives with `resumed` not true) THEN THE web app SHALL relabel its messages
+still "Waiting for the reader" as "Delivery unknown", because the receipts owed
+to the freed seat are deleted with it.
 2.12 WHEN a seat is freed THE SYSTEM SHALL send the other seat `peer.left` with
 `vacated: true` (at once for an explicit leave, at the next sweep, within 30
 seconds, when the grace runs out), and THE web app SHALL then forget that

@@ -60,7 +60,7 @@ const CARDS: ReadonlyArray<{ numeral: string; arcana: string; emblem: Emblem; ti
     numeral: 'I',
     arcana: 'The Judge',
     emblem: 'eye',
-    title: 'Judge tour',
+    title: 'Quick tour',
     body: 'The whole two-way loop in under a minute on one laptop. Press Space to knock, or let the spirits do it for you.',
     to: '/tour',
     cta: 'Begin the tour',

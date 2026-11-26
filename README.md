@@ -14,10 +14,10 @@ Speech goes in. Morse comes out as vibration. Taps come back as a voice.
 
 ## Why
 
-Many deafblind people already talk by Morse or finger spelling tapped onto a
-palm. That only works when the other person is in the room and knows the code.
-Phones can vibrate, listen and speak, yet almost nothing uses them to carry
-touch-based conversation.
+Deafblind people talk through touch: tactile sign, letters printed on the palm,
+and for some, Morse code tapped onto the hand. Each of these only works when
+the other person is in the room and knows the code. Phones can vibrate, listen
+and speak, yet almost nothing uses them to carry touch-based conversation.
 
 India sent its last telegram on 14 July 2013 after 163 years. Knock Twice brings
 the telegraph back for the people who never stopped needing it, and dresses it
@@ -51,8 +51,10 @@ questions. The spirits were a hoax. The need to be heard was real.
 - **Honest delivery receipts.** The speaker's thread shows the exact form the
   reader felt, and "Delivered" only once the reader really received it. A
   message sent while the reader is offline reads "Waiting for the reader" until
-  they reconnect, and "Not delivered: the reader left" if their seat is freed
-  first, because a freed seat's messages are deleted unread.
+  they reconnect, and "Not delivered: the reader was away too long" if their
+  seat is freed first, because a freed seat's messages are deleted unread. If
+  the speaker's own seat is freed while they are away, waiting messages read
+  "Delivery unknown" instead of waiting forever.
 - **Paired reader that never misses a message.** Incoming messages are queued
   and felt one after another with a pause between them, including the missed
   messages replayed after a reconnect. The screen shows the message being felt
@@ -178,7 +180,7 @@ NODE_ENV=production node apps/server/dist/index.js
 
 ```bash
 pnpm -r typecheck
-pnpm test                                    # 380 tests in 26 files
+pnpm test                                    # 381 tests in 26 files
 pnpm exec vitest run --project morse-core    # or protocol, server, web
 ```
 
@@ -187,7 +189,7 @@ pnpm exec vitest run --project morse-core    # or protocol, server, web
 | morse-core | 84 | 15 fast-check properties at 250 runs each: round trip, vibration patterns, chunk reassembly, decoder recovers text at 5 to 30 WPM with 20 percent jitter, compression never longer, never slower, idempotent |
 | protocol | 31 | 12 properties at 300 runs: round trips, disjoint unions, strictness, never throws |
 | server | 112 | SigV4 against AWS test vectors, Bedrock fallback on timeout, errors and expired credentials, model output that drops or adds a NOT or a number rejected, shared model budget, preview and delivery share one cached model call, held messages reported delivered or expired, real socket pairing, resume and replay, freed seats start empty, spoofed proxy headers ignored, 3 relay properties over random frame sequences |
-| web | 153 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock (timed from input event timestamps), room client backoff and resume, screen landmarks and labels, the 3D table's spring and board mapping, telegram links (round trip, hostile payloads, bad UTF-8, 4 properties), Ghost hunt rules (seeded determinism, candles and score invariants, calm mode) |
+| web | 154 | QR encoder, scheduler queue, replay and flash safety, delivery receipts, tap controller with a fake clock (timed from input event timestamps), room client backoff and resume, screen landmarks and labels, the 3D table's spring and board mapping, telegram links (round trip, hostile payloads, bad UTF-8, 4 properties), Ghost hunt rules (seeded determinism, candles and score invariants, calm mode) |
 
 Browser smoke test with axe-core (25 checks, including two pages pairing and
 talking, a telegram sealed and opened, and a Ghost hunt round):

@@ -112,11 +112,11 @@ export default function Tour() {
   const stageIndex = STAGES.findIndex((s) => s.id === stage);
   const seconds = Math.round(elapsed / 1000);
   return (
-    <Layout title="Judge tour" sky="still">
+    <Layout title="Quick tour" sky="still">
       <div className="page page-tour">
         <header className="page-head page-head-row">
           <div>
-            <p className="eyebrow">Judge quick tour</p>
+            <p className="eyebrow">Quick tour</p>
             <h1 className="h1">
               The whole loop <em>in a minute</em>
             </h1>

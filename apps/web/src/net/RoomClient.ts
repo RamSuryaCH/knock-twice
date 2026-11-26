@@ -61,7 +61,11 @@ export interface ThreadMessage {
   delivery?: DeliveryState;
 }
 
-export type DeliveryState = 'waiting' | DeliveryStatus;
+/**
+ * `unknown`: we were away long enough that the relay freed our seat, so the
+ * outcome of a message that was still waiting can no longer be reported.
+ */
+export type DeliveryState = 'waiting' | 'unknown' | DeliveryStatus;
 
 export interface RoomSnapshot {
   status: ConnectionStatus;
@@ -308,7 +312,16 @@ export class RoomClient {
       case 'room.joined': {
         this.writeToken(message.code, message.resumeToken);
         const peers = message.type === 'room.joined' ? message.peers : [];
+        // A join that did not reclaim our seat means the relay freed it while we
+        // were away, and with it any receipts still owed for our waiting messages.
+        const seatLost = message.type === 'room.joined' && message.resumed !== true;
+        const messages = seatLost
+          ? this.snapshot.messages.map((m) =>
+              m.from === this.options.role && m.delivery === 'waiting' ? { ...m, delivery: 'unknown' as const } : m,
+            )
+          : this.snapshot.messages;
         this.update({
+          messages,
           status: 'joined',
           code: message.code,
           attempt: 0,

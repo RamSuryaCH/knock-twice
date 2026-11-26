@@ -7,7 +7,7 @@ export interface ThreadItem {
   at: number;
   original?: string | undefined;
   acked?: boolean | undefined;
-  delivery?: 'waiting' | 'delivered' | 'expired' | undefined;
+  delivery?: 'waiting' | 'unknown' | 'delivered' | 'expired' | undefined;
   source?: string;
 }
 
@@ -19,8 +19,13 @@ export function deliveryLabel(item: Pick<ThreadItem, 'acked' | 'delivery' | 'fro
   switch (item.delivery) {
     case 'waiting':
       return `Waiting for the ${other}`;
+    case 'unknown':
+      // Our own seat was freed while we were away, so no receipt can arrive.
+      return 'Delivery unknown: you were away too long';
     case 'expired':
-      return `Not delivered: the ${other} left`;
+      // The held message was deleted unread: the recipient's seat was freed,
+      // or too many messages piled up while they were away.
+      return `Not delivered: the ${other} was away too long`;
     default:
       return 'Delivered';
   }
@@ -53,7 +58,7 @@ export default function Thread({
                   <span className="bubble-who">{m.from === 'speaker' ? (mine ? 'You said' : 'Speaker') : mine ? 'You tapped' : 'Tapped reply'}</span>
                   <time dateTime={new Date(m.at).toISOString()}>{time(m.at)}</time>
                   {mine && deliveryLabel(m) !== null && (
-                    <span className={`bubble-ack${m.delivery === 'expired' ? ' is-failed' : ''}`}>{deliveryLabel(m)}</span>
+                    <span className={`bubble-ack${m.delivery === 'expired' || m.delivery === 'unknown' ? ' is-failed' : ''}`}>{deliveryLabel(m)}</span>
                   )}
                 </div>
                 <p className="bubble-text">{m.from === 'tapper' ? m.text.toLowerCase() : m.text}</p>

@@ -153,6 +153,23 @@ describe('RoomClient', () => {
     expect(delivery()).toEqual(['delivered', 'expired']);
   });
 
+  it('marks waiting receipts unknown when the relay freed our own seat while we were away', () => {
+    let n = 0;
+    const { client, clock, last } = setup('ABC234', 'speaker', () => ((n += 0.137) % 1));
+    last().open();
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1, resumeToken: TOKEN });
+    const held = client.sendText('ARE YOU THERE', 'typed');
+    const done = client.sendText('HI', 'typed');
+    last().receive({ v: 1, type: 'msg.ack', id: held.id, at: 2, pending: true });
+    last().receive({ v: 1, type: 'msg.ack', id: done.id, at: 2 });
+    last().drop();
+    clock.advance(backoffDelay(1, () => 0.5));
+    last().open();
+    // The grace period ran out, so the relay gave us a fresh seat, not our old one.
+    last().receive({ v: 1, type: 'room.joined', code: 'ABC234', role: 'speaker', peers: ['speaker'], expiresAt: 1, resumed: false });
+    expect(client.getSnapshot().messages.map((m) => m.delivery)).toEqual(['unknown', 'delivered']);
+  });
+
   it('acks to a present reader as delivered', () => {
     const { client, last } = setup('ABC234');
     last().open();
