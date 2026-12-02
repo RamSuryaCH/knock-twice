@@ -70,11 +70,16 @@ never used. If every request ends up keyed to one proxy address, raise
 Put it behind HTTPS. Browsers need a secure context for speech recognition,
 wake lock and the service worker.
 
-## Why not Vercel
+## Option D: Vercel (static, no pairing)
 
-Serverless functions cannot keep WebSocket connections open, and pairing needs
-them. A static-only Vercel deploy of `apps/web/dist` would still run the tour,
-tutorial and face to face mode, but pairing would fail. Use the container.
+`vercel.json` deploys `apps/web/dist` as a static site with the same security
+headers and cache rules as the container, and sends client routes to
+`index.html`. Run `vercel deploy --prod` from the repo root.
+
+Serverless functions cannot keep WebSocket connections open, so this deploy
+has no relay: the tour, tutorial, face to face mode, Ghost hunt, haunted
+telegrams and settings all work (compression falls back to the on-device
+engine), but pairing two phones does not. For pairing, use the container.
 
 ## Verify a deploy
 
