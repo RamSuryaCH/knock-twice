@@ -29,3 +29,10 @@ Thumbs.db
 # Note: .kiro/ is intentionally NOT ignored. It holds specs, steering, hooks,
 # agents, and MCP settings that are part of the hackathon submission.
 .night-watch/
+
+# Third-party agent skills installed locally with `npx skills add` (not part of the app)
+.kiro/skills/
+.agents/skills/
+skills-lock.json
+# /brag video renders
+brag-output*/
