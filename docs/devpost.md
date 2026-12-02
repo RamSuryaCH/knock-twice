@@ -6,7 +6,7 @@ dead, so deafblind people can talk to anyone.
 **Category:** Resurrection. Also entering Best Student Project (solo student,
 India), Best Demo, Bonus Blog and Social Blitz.
 
-**Links:** Live app `[LIVE_URL]` | Video `[YOUTUBE_URL]` |
+**Links:** Live app `https://d1y693lh5lbejs.cloudfront.net` | Video `[YOUTUBE_URL]` |
 Code [github.com/RamSuryaCH/knock-twice](https://github.com/RamSuryaCH/knock-twice)
 
 ## Inspiration

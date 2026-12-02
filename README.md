@@ -9,10 +9,8 @@ Speech goes in. Morse comes out as vibration. Taps come back as a voice.
   or download the full quality file from the
   [release](https://github.com/RamSuryaCH/knock-twice/releases/tag/demo-video).
   A YouTube link is `[YOUTUBE_URL]` (placeholder until uploaded).
-- Live site: [knock-twice-six.vercel.app](https://knock-twice-six.vercel.app) runs the tour,
-  tutorial, face to face, Ghost hunt, haunted telegrams and settings. Pairing two phones
-  needs the relay, which holds WebSockets that Vercel cannot, so use the one-click deploy
-  below and see [docs/deploy.md](docs/deploy.md).
+- Live app: [https://d1y693lh5lbejs.cloudfront.net](https://d1y693lh5lbejs.cloudfront.net) on AWS (EC2 behind CloudFront, HTTPS and WebSockets). Two phones
+  pair by room code or QR on this address. How it is deployed: [docs/deploy.md](docs/deploy.md).
 - Deploy your own copy in one click:
   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RamSuryaCH/knock-twice)
 - Built for Kiroween 2026, category **Resurrection**, by Ram Surya Chelluboyina

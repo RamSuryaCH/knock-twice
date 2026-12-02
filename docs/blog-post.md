@@ -17,7 +17,7 @@ also needs the other person to be in the room and to know Morse, which almost
 nobody does.
 
 So for Kiroween I built **Knock Twice**: a phone app that turns speech into
-Morse you can feel, and taps back into a voice. Live demo: `[LIVE_URL]`.
+Morse you can feel, and taps back into a voice. Live demo: `https://d1y693lh5lbejs.cloudfront.net`.
 Code: [github.com/RamSuryaCH/knock-twice](https://github.com/RamSuryaCH/knock-twice).
 
 ## The loop
@@ -117,9 +117,9 @@ The full write-up is in
 
 ## Try it
 
-- 60 second tour: `[LIVE_URL]/tour` (works on a laptop, Space bar to tap)
-- Learn five letters: `[LIVE_URL]/tutorial`
-- Two phones: `[LIVE_URL]/pair`
+- 60 second tour: `https://d1y693lh5lbejs.cloudfront.net/tour` (works on a laptop, Space bar to tap)
+- Learn five letters: `https://d1y693lh5lbejs.cloudfront.net/tutorial`
+- Two phones: `https://d1y693lh5lbejs.cloudfront.net/pair`
 
 If you know someone in the deafblind community, or work with one, I would love
 to hear from you.

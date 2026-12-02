@@ -15,7 +15,7 @@ ask for (check the rules page for the exact tag set before posting).
 > Morse you feel as vibration, taps become a voice.
 >
 > Knock Twice, my solo #Kiroween entry, built with @kirodotdev
-> [LIVE_URL] #kiro
+> https://d1y693lh5lbejs.cloudfront.net #kiro
 
 **Post 2: the tour (video clip of /tour)**
 
@@ -23,7 +23,7 @@ ask for (check the rules page for the exact tag set before posting).
 > The reader taps YES. The phone says it out loud.
 >
 > 15 seconds, no account, works offline. #kiro #a11y
-> [LIVE_URL]/tour
+> https://d1y693lh5lbejs.cloudfront.net/tour
 
 **Post 3: the engineering (image: code screenshot of the property test)**
 
@@ -62,7 +62,7 @@ ask for (check the rules page for the exact tag set before posting).
 > I built it spec first with Kiro: EARS requirements, steering files, hooks
 > that run property tests on save, custom agents, and a custom power.
 >
-> Try it: [LIVE_URL]
+> Try it: https://d1y693lh5lbejs.cloudfront.net
 > Demo: [YOUTUBE_URL]
 > Write-up: [BLOG_URL]
 > Code: https://github.com/RamSuryaCH/knock-twice

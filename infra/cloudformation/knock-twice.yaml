@@ -1,0 +1,288 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Knock Twice relay. One EC2 instance runs the production server (web app, REST API and
+  WebSocket relay) and CloudFront in front gives it HTTPS, WebSockets and a stable address.
+  Rooms live in memory, so this is deliberately a single instance.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC for the instance (the default VPC is fine).
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: A public subnet in that VPC.
+  CloudFrontPrefixListId:
+    Type: String
+    Description: Managed prefix list com.amazonaws.global.cloudfront.origin-facing for this region.
+    AllowedPattern: '^pl-[0-9a-f]+$'
+  ArtifactBucket:
+    Type: String
+    Description: Private S3 bucket that holds the release tarball.
+  ArtifactKey:
+    Type: String
+    Default: releases/current.tgz
+    Description: Object key of the release tarball (server/ and web/ directories).
+  InstanceType:
+    Type: String
+    Default: t4g.micro
+    AllowedValues: [t4g.nano, t4g.micro, t4g.small]
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+  OriginPort:
+    Type: Number
+    Default: 8787
+
+Resources:
+  # ---------------------------------------------------------------- network
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Knock Twice origin. Only CloudFront may reach the app port.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: CloudFront origin-facing addresses only
+          IpProtocol: tcp
+          FromPort: !Ref OriginPort
+          ToPort: !Ref OriginPort
+          SourcePrefixListId: !Ref CloudFrontPrefixListId
+      Tags:
+        - { Key: Name, Value: knock-twice }
+
+  # The Elastic IP is bound to a network interface before the instance boots, so
+  # first-boot downloads already have a stable public address.
+  NetworkInterface:
+    Type: AWS::EC2::NetworkInterface
+    Properties:
+      SubnetId: !Ref SubnetId
+      GroupSet: [!Ref InstanceSecurityGroup]
+      Description: Knock Twice origin interface
+      Tags:
+        - { Key: Name, Value: knock-twice }
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: knock-twice }
+
+  ElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt ElasticIp.AllocationId
+      NetworkInterfaceId: !Ref NetworkInterface
+
+  # ---------------------------------------------------------------- identity
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Session Manager and Run Command: no SSH, no open port 22.
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: read-release
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ArtifactBucket}/${ArtifactKey}
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  # ---------------------------------------------------------------- compute
+  Instance:
+    Type: AWS::EC2::Instance
+    DependsOn: ElasticIpAssociation
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      NetworkInterfaces:
+        - NetworkInterfaceId: !Ref NetworkInterface
+          DeviceIndex: '0'
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 8
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - { Key: Name, Value: knock-twice }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          exec > >(tee /var/log/knock-twice-bootstrap.log) 2>&1
+
+          NODE_VERSION=22.18.0
+          NODE_SHA256=04fca1b9afecf375f26b41d65d52aa1703a621abea5a8948c7d1e351e85edade
+          mkdir -p /opt/node
+          curl -fsSL --retry 5 --retry-delay 3 -o /tmp/node.tar.xz "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-arm64.tar.xz"
+          echo "$NODE_SHA256  /tmp/node.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+          rm -f /tmp/node.tar.xz
+
+          id knock >/dev/null 2>&1 || useradd --system --home-dir /opt/knock-twice --shell /sbin/nologin knock
+          mkdir -p /opt/knock-twice/releases
+
+          cat > /etc/knock-twice.env <<'ENV'
+          NODE_ENV=production
+          HOST=0.0.0.0
+          PORT=${OriginPort}
+          WEB_DIST_DIR=/opt/knock-twice/current/web
+          AI_PROVIDER=fallback
+          # CloudFront appends the viewer address; the rightmost entry is the real client.
+          TRUST_PROXY=xff
+          TRUST_PROXY_HOPS=1
+          ENV
+          chmod 0644 /etc/knock-twice.env
+
+          cat > /usr/local/bin/knock-update <<'UPD'
+          #!/bin/bash
+          # Usage: knock-update <bucket> <key>. Installs a release tarball and restarts the service.
+          set -euo pipefail
+          BUCKET="$1"; KEY="$2"
+          REL=/opt/knock-twice/releases/$(date +%Y%m%d%H%M%S)
+          mkdir -p "$REL"
+          aws s3 cp "s3://$BUCKET/$KEY" /tmp/knock-release.tgz --only-show-errors
+          tar -xzf /tmp/knock-release.tgz -C "$REL"
+          rm -f /tmp/knock-release.tgz
+          test -f "$REL/server/index.js" && test -f "$REL/web/index.html"
+          chown -R root:root "$REL"
+          ln -sfn "$REL" /opt/knock-twice/current
+          systemctl restart knock-twice
+          for i in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:${OriginPort}/api/health" && echo && exit 0
+            sleep 1
+          done
+          echo "health check failed" >&2; journalctl -u knock-twice -n 40 --no-pager >&2; exit 1
+          UPD
+          chmod 0755 /usr/local/bin/knock-update
+
+          cat > /etc/systemd/system/knock-twice.service <<'UNIT'
+          [Unit]
+          Description=Knock Twice relay and web app
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User=knock
+          EnvironmentFile=/etc/knock-twice.env
+          ExecStart=/opt/node/bin/node --enable-source-maps /opt/knock-twice/current/server/index.js
+          Restart=always
+          RestartSec=2
+          LimitNOFILE=65536
+          NoNewPrivileges=true
+          ProtectSystem=strict
+          ProtectHome=true
+          PrivateTmp=true
+          PrivateDevices=true
+          ProtectKernelTunables=true
+          ProtectControlGroups=true
+          RestrictSUIDSGID=true
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable knock-twice
+
+          /usr/local/bin/knock-update "${ArtifactBucket}" "${ArtifactKey}"
+
+  # Replace the instance in place if the hardware fails.
+  RecoverAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Recover the Knock Twice instance when the host fails its system check.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_System
+      Dimensions:
+        - { Name: InstanceId, Value: !Ref Instance }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Sub arn:${AWS::Partition}:automate:${AWS::Region}:ec2:recover
+
+  # ---------------------------------------------------------------- edge
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Knock Twice
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: relay
+            DomainName: !Join
+              - ''
+              - - ec2-
+                - !Join ['-', !Split ['.', !Ref ElasticIp]]
+                - !Sub .${AWS::Region}.compute.amazonaws.com
+            CustomOriginConfig:
+              OriginProtocolPolicy: http-only
+              HTTPPort: !Ref OriginPort
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: relay
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          Compress: true
+          # CachingDisabled. WebSocket upgrades and the API must never be cached.
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          # AllViewer. The viewer's Host and Origin reach the server, so its same-origin check passes.
+          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+        CacheBehaviors:
+          # Hashed build files are immutable; the server marks them so.
+          - PathPattern: /assets/*
+            TargetOriginId: relay
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            Compress: true
+            # CachingOptimized
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          - PathPattern: /fonts/*
+            TargetOriginId: relay
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+      Tags:
+        - { Key: Name, Value: knock-twice }
+
+Outputs:
+  SiteUrl:
+    Description: Public HTTPS address. Share this one; QR codes carry it.
+    Value: !Sub https://${Distribution.DomainName}
+  InstanceId:
+    Value: !Ref Instance
+  DistributionId:
+    Value: !Ref Distribution
+  OriginHost:
+    Value: !Join
+      - ''
+      - - ec2-
+        - !Join ['-', !Split ['.', !Ref ElasticIp]]
+        - !Sub .${AWS::Region}.compute.amazonaws.com

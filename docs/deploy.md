@@ -14,6 +14,55 @@ been run locally; the runtime layout (server bundle plus web build with no
 4. Runtime stage copies only `apps/server/dist`, `apps/web/dist` and `LICENSE`,
    runs as the `node` user, exposes 8787, and health checks `/api/health`.
 
+## AWS (live): EC2 behind CloudFront
+
+This is how the live app runs. `infra/cloudformation/knock-twice.yaml` creates one
+small EC2 instance (Graviton `t4g.micro`, Amazon Linux 2023) that runs the production
+server, and a CloudFront distribution in front of it. CloudFront gives the app a stable
+`https://*.cloudfront.net` address, free TLS and WebSocket pass-through, so phones get the
+secure context they need for the service worker, wake lock and speech.
+
+```bash
+aws login                      # or any way you sign in to AWS
+scripts/deploy-aws.sh          # build, upload, create or update, then wait for /api/health
+scripts/deploy-aws.sh          # run it again to ship a new release (rolls via SSM, no downtime beyond a restart)
+scripts/deploy-aws.sh --destroy
+```
+
+The region comes from `AWS_REGION` (default `ap-southeast-2`; an organisation policy can
+block other regions). The script prints the live URL at the end.
+
+What it builds, and why:
+
+| Piece | Why |
+|-------|-----|
+| One EC2 instance, no container | Rooms live in memory, so exactly one instance. The server is a single bundled file and needs only Node 22, which is pinned and checksum-verified at boot. |
+| Elastic IP on a network interface | A stable origin address for CloudFront across instance recovery. |
+| Security group open only to the CloudFront origin-facing prefix list | The app port cannot be reached directly from the internet. |
+| IAM role with Session Manager and read access to one S3 object | No SSH, no port 22, no long-lived keys. |
+| Private S3 bucket for the release tarball | Encrypted, public access blocked. |
+| CloudFront, caching off except `/assets/*` and `/fonts/*` | WebSockets and the API must never be cached. The viewer's Host and Origin reach the server so its same-origin check passes. |
+| CloudWatch alarm with the EC2 recover action | Moves the instance to healthy hardware if the host fails. |
+
+Well-Architected notes:
+
+- **Reliability.** One instance means a restart or host failure drops open rooms (clients
+  reconnect and rejoin by resume token while the room still exists, but a new process starts
+  empty). Recovery is automatic; there is no standby. That matches the in-memory room design.
+- **Security.** TLS ends at CloudFront. The hop from CloudFront to the instance is plain
+  HTTP, limited by the security group to CloudFront's own addresses. To encrypt that hop too,
+  put an ALB with an ACM certificate in front (needs a domain) or use a CloudFront VPC origin.
+- **Cost.** Roughly one `t4g.micro` instance plus its Elastic IP, a few GB of CloudFront
+  traffic (the free tier covers 1 TB a month) and S3 pennies. Check current prices on the
+  [EC2](https://aws.amazon.com/ec2/pricing/on-demand/) and
+  [CloudFront](https://aws.amazon.com/cloudfront/pricing/) pages. `--destroy` removes everything.
+- **Operations.** Read logs with `aws ssm start-session --target <instance id>`, then
+  `journalctl -u knock-twice`. The first-boot log is `/var/log/knock-twice-bootstrap.log`.
+- **AI.** `AI_PROVIDER=fallback` (deterministic, free). To use Bedrock, set the variables from
+  `.env.example` in `/etc/knock-twice.env` and restart the service.
+
+See [ADR 0001](adr/0001-aws-ec2-cloudfront.md) for the options considered.
+
 ## Option A: Render (free plan)
 
 1. Push the repository to GitHub as `RamSuryaCH/knock-twice` (public).
@@ -87,7 +136,7 @@ To keep the Vercel site as the front door and run the relay elsewhere
 
 1. Deploy the container and note its origin, for example `https://knock-relay.onrender.com`.
 2. On the relay, set `ALLOWED_ORIGINS` to the Vercel site's origin(s), comma separated.
-3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy (this repo's project uses `https://knock.ramsurya.dev`). The web app then opens
+3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy. The web app then opens
    its WebSocket and calls `/api` there, and the QR code still carries the site's own address.
 4. In `vercel.json`, add the relay's `https://` and `wss://` origins to `connect-src` in the
    Content-Security-Policy. The policy is deliberately strict, so nothing is allowed by default.
