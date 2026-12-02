@@ -87,7 +87,7 @@ To keep the Vercel site as the front door and run the relay elsewhere
 
 1. Deploy the container and note its origin, for example `https://knock-relay.onrender.com`.
 2. On the relay, set `ALLOWED_ORIGINS` to the Vercel site's origin(s), comma separated.
-3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy. The web app then opens
+3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy (this repo's project uses `https://knock.ramsurya.dev`). The web app then opens
    its WebSocket and calls `/api` there, and the QR code still carries the site's own address.
 4. In `vercel.json`, add the relay's `https://` and `wss://` origins to `connect-src` in the
    Content-Security-Policy. The policy is deliberately strict, so nothing is allowed by default.
