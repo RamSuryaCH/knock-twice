@@ -444,6 +444,32 @@ export function describeError(code: ErrorCode | 'NETWORK', fallback: string): st
   }
 }
 
-export function relayUrl(loc: Pick<Location, 'protocol' | 'host'>): string {
-  return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/ws`;
+/**
+ * Where the pairing relay lives. By default the relay is the same origin that
+ * served the page (the one-container deploy). A static host that cannot hold
+ * WebSockets, such as Vercel, builds with VITE_RELAY_ORIGIN=https://relay.example
+ * so the page talks to a relay hosted elsewhere.
+ */
+export function relayOrigin(loc: Pick<Location, 'protocol' | 'host'>, configured?: string): string {
+  const raw = configured?.trim() ?? '';
+  if (raw !== '') {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.origin;
+    } catch {
+      // A malformed value falls through to the page's own origin.
+    }
+  }
+  return `${loc.protocol}//${loc.host}`;
+}
+
+export function relayUrl(loc: Pick<Location, 'protocol' | 'host'>, configured?: string): string {
+  const origin = new URL(relayOrigin(loc, configured));
+  return `${origin.protocol === 'https:' ? 'wss' : 'ws'}://${origin.host}/ws`;
+}
+
+/** Build-time relay address, empty when the page is its own relay. */
+export function configuredRelayOrigin(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  return env?.VITE_RELAY_ORIGIN ?? '';
 }

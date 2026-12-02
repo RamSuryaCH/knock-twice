@@ -1,4 +1,5 @@
 import { compress, predictWords } from '@knock-twice/morse-core';
+import { configuredRelayOrigin, relayOrigin } from './RoomClient';
 import { CompressEnvelopeSchema, HealthEnvelopeSchema, type CompressResponse, type HealthResponse } from '@knock-twice/protocol';
 
 export interface CompressOutcome {
@@ -11,11 +12,15 @@ export interface CompressOutcome {
   provider: CompressResponse['provider'] | 'device';
 }
 
+function apiUrl(path: string): string {
+  return typeof window === 'undefined' ? path : `${relayOrigin(window.location, configuredRelayOrigin())}${path}`;
+}
+
 async function postJson(path: string, body: unknown, timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(path, {
+    const res = await fetch(apiUrl(path), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -58,7 +63,7 @@ export async function compressForMorse(
 
 export async function fetchHealth(): Promise<HealthResponse | null> {
   try {
-    const res = await fetch('/api/health', { cache: 'no-store' });
+    const res = await fetch(apiUrl('/api/health'), { cache: 'no-store' });
     if (!res.ok) return null;
     const parsed = HealthEnvelopeSchema.safeParse(await res.json());
     return parsed.success ? parsed.data.data : null;

@@ -5,14 +5,29 @@ people, built from a dead technology: the telegraph.
 
 Speech goes in. Morse comes out as vibration. Taps come back as a voice.
 
-- Live app: `[LIVE_URL]` (placeholder until deployed)
-- Demo video (under 3 minutes): `[YOUTUBE_URL]` (placeholder)
+- Demo video (2:58): [watch it on GitHub](https://github.com/RamSuryaCH/knock-twice/blob/main/docs/demo/knock-twice-demo.mp4)
+  or download the full quality file from the
+  [release](https://github.com/RamSuryaCH/knock-twice/releases/tag/demo-video).
+  A YouTube link is `[YOUTUBE_URL]` (placeholder until uploaded).
+- Live site: [knock-twice-six.vercel.app](https://knock-twice-six.vercel.app) runs the tour,
+  tutorial, face to face, Ghost hunt, haunted telegrams and settings. Pairing two phones
+  needs the relay, which holds WebSockets that Vercel cannot, so use the one-click deploy
+  below and see [docs/deploy.md](docs/deploy.md).
 - Deploy your own copy in one click:
   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RamSuryaCH/knock-twice)
 - Built for Kiroween 2026, category **Resurrection**, by Ram Surya Chelluboyina
   ([@RamSuryaCH](https://github.com/RamSuryaCH)), a solo student entrant from India.
 
 ![Landing page: a full moon over a haunted house on a hill, with the title Knock twice if you can hear me](docs/screenshots/01-landing.png)
+
+## Demo video
+
+[![Knock Twice demo video, 2 minutes 58 seconds: the telegraph raised from the dead for deafblind people. Click to play.](docs/demo/poster.jpg)](https://github.com/RamSuryaCH/knock-twice/blob/main/docs/demo/knock-twice-demo.mp4)
+
+Two real devices paired by room code, a message felt as Morse, a reply tapped back and spoken
+aloud, a dropped connection with honest receipts, and how Kiro built it: the property test
+that changed the spec, the reviewer agent that found a privacy bug, 387 tests. Captions are
+burned in. Music: Sascha Ende, ende.app (CC BY 4.0).
 
 ## Why
 

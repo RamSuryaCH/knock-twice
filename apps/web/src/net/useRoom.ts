@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Role, SettingsPatch } from '@knock-twice/protocol';
 import { browserClock } from '../output/clock';
-import { RoomClient, relayUrl, type RoomSnapshot, type SocketLike, type ThreadMessage } from './RoomClient';
+import { RoomClient, configuredRelayOrigin, relayUrl, type RoomSnapshot, type SocketLike, type ThreadMessage } from './RoomClient';
 
 export interface UseRoomOptions {
   role: Role;
@@ -34,7 +34,7 @@ export function useRoom(options: UseRoomOptions): { snapshot: RoomSnapshot; clie
   const client = useMemo(
     () =>
       new RoomClient({
-        url: relayUrl(window.location),
+        url: relayUrl(window.location, configuredRelayOrigin()),
         role,
         ...(code !== undefined ? { code } : {}),
         socketFactory: browserSocket,

@@ -79,7 +79,21 @@ headers and cache rules as the container, and sends client routes to
 Serverless functions cannot keep WebSocket connections open, so this deploy
 has no relay: the tour, tutorial, face to face mode, Ghost hunt, haunted
 telegrams and settings all work (compression falls back to the on-device
-engine), but pairing two phones does not. For pairing, use the container.
+engine), but pairing two phones does not. The pairing screen says so plainly
+instead of waiting on a relay that is not there. For pairing, use the container.
+
+To keep the Vercel site as the front door and run the relay elsewhere
+(Render, Fly or any Docker host from the options above):
+
+1. Deploy the container and note its origin, for example `https://knock-relay.onrender.com`.
+2. On the relay, set `ALLOWED_ORIGINS` to the Vercel site's origin(s), comma separated.
+3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy. The web app then opens
+   its WebSocket and calls `/api` there, and the QR code still carries the site's own address.
+4. In `vercel.json`, add the relay's `https://` and `wss://` origins to `connect-src` in the
+   Content-Security-Policy. The policy is deliberately strict, so nothing is allowed by default.
+
+Phones need HTTPS for the service worker, wake lock and speech, so test on the real
+https address, not a LAN IP.
 
 ## Verify a deploy
 

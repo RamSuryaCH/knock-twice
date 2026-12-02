@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoomClient, backoffDelay, describeError, relayUrl, type KeyValueStore, type SocketLike } from '../src/net/RoomClient';
+import { RoomClient, backoffDelay, describeError, relayOrigin, relayUrl, type KeyValueStore, type SocketLike } from '../src/net/RoomClient';
 import { FakeClock } from './fake-clock';
 
 class FakeSocket implements SocketLike {
@@ -227,5 +227,15 @@ describe('RoomClient', () => {
   it('builds the relay URL from the page origin', () => {
     expect(relayUrl({ protocol: 'https:', host: 'kt.example' })).toBe('wss://kt.example/ws');
     expect(relayUrl({ protocol: 'http:', host: 'localhost:8787' })).toBe('ws://localhost:8787/ws');
+  });
+
+  it('uses a configured relay origin, and ignores a malformed or unsafe one', () => {
+    const page = { protocol: 'https:', host: 'site.example' };
+    expect(relayUrl(page, 'https://relay.example')).toBe('wss://relay.example/ws');
+    expect(relayUrl(page, 'http://localhost:8787/')).toBe('ws://localhost:8787/ws');
+    expect(relayOrigin(page, 'https://relay.example/some/path')).toBe('https://relay.example');
+    expect(relayOrigin(page, '')).toBe('https://site.example');
+    expect(relayOrigin(page, 'not a url')).toBe('https://site.example');
+    expect(relayOrigin(page, 'javascript:alert(1)')).toBe('https://site.example');
   });
 });

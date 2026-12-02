@@ -227,7 +227,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
             </h1>
             <StatusPill snapshot={snapshot} />
           </header>
-          {failed && <RoomError snapshot={snapshot} />}
+          {relayUnreachable(snapshot) ? <RelayDown /> : failed && <RoomError snapshot={snapshot} />}
           {snapshot.code !== null && !snapshot.peerPresent && creating && <SharePanel code={snapshot.code} role={role} />}
           <section className="incoming" aria-labelledby="incoming-title">
             <h2 id="incoming-title" className="eyebrow">
@@ -282,7 +282,7 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
           </div>
           <StatusPill snapshot={snapshot} />
         </header>
-        {failed && <RoomError snapshot={snapshot} />}
+        {relayUnreachable(snapshot) ? <RelayDown /> : failed && <RoomError snapshot={snapshot} />}
         <div className="room-grid">
           <div className="room-main">
             <Composer
@@ -328,6 +328,34 @@ function RoomSession({ code, creating, role }: { code: string | undefined; creat
         </div>
       </div>
     </Layout>
+  );
+}
+
+/** True while the relay has never answered: no room code yet, and more than one failed try. */
+export function relayUnreachable(snapshot: Pick<RoomSnapshot, 'code' | 'status' | 'attempt'>): boolean {
+  if (snapshot.code !== null) return false;
+  return snapshot.status === 'failed' || (snapshot.status === 'reconnecting' && snapshot.attempt >= 2);
+}
+
+function RelayDown() {
+  return (
+    <div className="alert" role="alert">
+      <p>
+        This site cannot reach the pairing relay, so no room code or QR code can be made. Two phones need the relay to find each
+        other. Everything else works without it.
+      </p>
+      <div className="btn-row">
+        <button type="button" className="btn btn-small" onClick={() => window.location.reload()}>
+          Try again
+        </button>
+        <Link to="/face" className="btn btn-ghost btn-small">
+          Use one device instead
+        </Link>
+        <Link to="/tour" className="btn btn-ghost btn-small">
+          Take the 60 second tour
+        </Link>
+      </div>
+    </div>
   );
 }
 

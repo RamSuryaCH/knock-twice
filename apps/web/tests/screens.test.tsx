@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { matchPath, setServerLocation } from '../src/lib/router';
 import { DEFAULT_APP_SETTINGS, parseSettings, protocolSettings, timingFor } from '../src/lib/settings';
-import { readerDelivery, readerFocus } from '../src/screens/Room';
+import { readerDelivery, readerFocus, relayUnreachable } from '../src/screens/Room';
 import { deliveryLabel } from '../src/components/Thread';
 import { IDLE_VIEW, reduce, type PlayerView } from '../src/output/player';
 import { Scheduler, type PlaybackEvent } from '../src/output/Scheduler';
@@ -137,5 +137,17 @@ describe('router and settings', () => {
     clock.advance(60_000);
     expect(starts).toEqual(['HELLO', 'HELLO', 'SOS', 'YES']);
     expect(readerFocus(view)).toEqual({ label: 'Last felt', text: 'YES' });
+  });
+});
+
+describe('relay reachability', () => {
+  it('says the relay is unreachable only before a room code was ever issued', () => {
+    expect(relayUnreachable({ code: null, status: 'connecting', attempt: 0 })).toBe(false);
+    expect(relayUnreachable({ code: null, status: 'reconnecting', attempt: 1 })).toBe(false);
+    expect(relayUnreachable({ code: null, status: 'reconnecting', attempt: 2 })).toBe(true);
+    expect(relayUnreachable({ code: null, status: 'failed', attempt: 12 })).toBe(true);
+    // A room that existed and dropped is a reconnect, not a missing relay.
+    expect(relayUnreachable({ code: 'K7QW3M', status: 'reconnecting', attempt: 5 })).toBe(false);
+    expect(relayUnreachable({ code: 'K7QW3M', status: 'joined', attempt: 0 })).toBe(false);
   });
 });
