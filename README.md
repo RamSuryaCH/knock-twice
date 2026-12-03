@@ -41,6 +41,16 @@ began, a graveyard of dead technologies, a spirit board and a telegraph key,
 because the seance was always a story about knocking to be heard. In 1848 the Fox sisters claimed spirits rapped answers to their
 questions. The spirits were a hoax. The need to be heard was real.
 
+### Pair two phones (live)
+
+1. On a laptop or phone, open [the live app](https://d1y693lh5lbejs.cloudfront.net/pair) and choose **Start a room**.
+2. Scan the QR code with the other phone's camera, or open `/join` there and type the six character code.
+3. One side is the speaker, the other the reader. The relay checks itself: `GET /api/health`.
+
+Pairing is tested against the live site in Chrome (Android), Safari (iPhone) and Firefox, including a
+dropped connection that catches up on reconnect:
+`node apps/web/e2e/pairing-cross-browser.mjs https://d1y693lh5lbejs.cloudfront.net`.
+
 ## What it does
 
 | The speaker | The reader |
