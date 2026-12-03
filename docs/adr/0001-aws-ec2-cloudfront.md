@@ -26,7 +26,7 @@ single CloudFormation template; releases are a tarball in a private S3 bucket.
 | ECS Fargate + ALB | Managed containers | Needs a domain and certificate for HTTPS, no Docker locally, higher fixed cost |
 | App Runner | Simplest | Denied by the organisation policy |
 | API Gateway WebSocket + Lambda + DynamoDB | Fully serverless | Rewrites about 1,000 lines of reviewed relay logic |
-| Vercel static + relay elsewhere | Keeps the Vercel site | Two hosts to keep in sync, still needs a WebSocket host |
+| Vercel static + relay elsewhere | Keeps a static front door | Two hosts to keep in sync, still needs a WebSocket host; the Vercel project was deleted |
 
 ## Consequences
 

@@ -36,6 +36,3 @@ Thumbs.db
 skills-lock.json
 # /brag video renders
 brag-output*/
-
-# Vercel CLI project link
-.vercel/

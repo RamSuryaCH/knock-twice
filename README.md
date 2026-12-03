@@ -261,8 +261,9 @@ environment keys or a Bedrock API key.
 
 Knock Twice is one container: the server serves the web app, the REST API and
 the WebSocket relay. Rooms live in memory, so run **exactly one instance**.
-Vercel and other serverless hosts cannot hold WebSocket connections, so the
-container path is the recommended one.
+Serverless and static hosts cannot hold WebSocket connections, so a server is
+required for pairing. The live app runs on AWS (EC2 behind CloudFront): run
+`scripts/deploy-aws.sh`, see [docs/deploy.md](docs/deploy.md).
 
 **Docker** (any host):
 

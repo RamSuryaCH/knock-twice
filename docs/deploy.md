@@ -119,30 +119,16 @@ never used. If every request ends up keyed to one proxy address, raise
 Put it behind HTTPS. Browsers need a secure context for speech recognition,
 wake lock and the service worker.
 
-## Option D: Vercel (static, no pairing)
+## Static hosts cannot pair
 
-`vercel.json` deploys `apps/web/dist` as a static site with the same security
-headers and cache rules as the container, and sends client routes to
-`index.html`. Run `vercel deploy --prod` from the repo root.
+Serverless and static hosts (Vercel, Netlify, GitHub Pages) cannot hold WebSocket
+connections, so on them the tour, tutorial, face to face mode, Ghost hunt and haunted
+telegrams work but pairing two phones does not. The room screen says so plainly. Use the AWS
+stack above, or any option below that runs the container.
 
-Serverless functions cannot keep WebSocket connections open, so this deploy
-has no relay: the tour, tutorial, face to face mode, Ghost hunt, haunted
-telegrams and settings all work (compression falls back to the on-device
-engine), but pairing two phones does not. The pairing screen says so plainly
-instead of waiting on a relay that is not there. For pairing, use the container.
-
-To keep the Vercel site as the front door and run the relay elsewhere
-(Render, Fly or any Docker host from the options above):
-
-1. Deploy the container and note its origin, for example `https://knock-relay.onrender.com`.
-2. On the relay, set `ALLOWED_ORIGINS` to the Vercel site's origin(s), comma separated.
-3. In Vercel, set `VITE_RELAY_ORIGIN` to the relay origin and redeploy. The web app then opens
-   its WebSocket and calls `/api` there, and the QR code still carries the site's own address.
-4. In `vercel.json`, add the relay's `https://` and `wss://` origins to `connect-src` in the
-   Content-Security-Policy. The policy is deliberately strict, so nothing is allowed by default.
-
-Phones need HTTPS for the service worker, wake lock and speech, so test on the real
-https address, not a LAN IP.
+If you do put the web build on a static host, build it with `VITE_RELAY_ORIGIN` set to the
+relay's origin, list the site in the relay's `ALLOWED_ORIGINS`, and allow the relay's
+`https://` and `wss://` origins in the host's Content-Security-Policy `connect-src`.
 
 ## Verify a deploy
 
